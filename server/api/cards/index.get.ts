@@ -9,9 +9,18 @@ export default defineEventHandler(async (event) => {
     .from('cards')
     .select('*')
     .eq('user_id', userId)
-    .is('deleted_at', null)
-    .is('archived_at', null)
     .order('created_at', { ascending: false })
+
+  // View scoping: default = active (not deleted, not archived)
+  if (query.deleted) {
+    q = q.not('deleted_at', 'is', null)
+  }
+  else if (query.archived) {
+    q = q.is('deleted_at', null).not('archived_at', 'is', null)
+  }
+  else {
+    q = q.is('deleted_at', null).is('archived_at', null)
+  }
 
   if (query.type) q = q.eq('type', query.type as string)
   if (query.tag) q = q.contains('tags', [query.tag as string])
@@ -21,7 +30,6 @@ export default defineEventHandler(async (event) => {
   q = q.range(offset, offset + limit - 1)
 
   const { data, error, count } = await q
-
   if (error) throw createError({ statusCode: 500, message: error.message })
 
   return { cards: (data ?? []) as Card[], total: count ?? 0 }

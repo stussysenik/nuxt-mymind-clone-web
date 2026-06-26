@@ -43,6 +43,14 @@
     </main>
 
     <SaveBar @saved="onSaved" />
+
+    <CardDetailModal
+      :card="detail"
+      @close="detail = null"
+      @update="onUpdate"
+      @archive="onArchive"
+      @delete="onDeleteFromModal"
+    />
   </div>
 </template>
 
@@ -61,9 +69,10 @@ const FILTERS = [
   { label: 'Products', value: 'product' },
 ]
 
-const { cards, loading, fetchCards, deleteCard, searchCards } = useCards()
+const { cards, loading, fetchCards, deleteCard, updateCard, archiveCard, searchCards } = useCards()
 const activeFilter = ref('')
 const searchResults = ref<Card[] | null>(null)
+const detail = ref<Card | null>(null)
 
 const displayCards = computed(() => searchResults.value ?? cards.value)
 
@@ -84,11 +93,25 @@ async function onSearch(q: string) {
 }
 
 function openCard(card: Card) {
-  if (card.url) window.open(card.url, '_blank', 'noopener')
+  detail.value = card
 }
 
 async function removeCard(id: string) {
   await deleteCard(id)
+}
+
+async function onUpdate(id: string, patch: { title?: string; tags?: string[]; content?: string }) {
+  await updateCard(id, patch)
+}
+
+async function onArchive(id: string) {
+  await archiveCard(id)
+  detail.value = null
+}
+
+async function onDeleteFromModal(id: string) {
+  await deleteCard(id)
+  detail.value = null
 }
 
 function onSaved(_id: string) {

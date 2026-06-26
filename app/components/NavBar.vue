@@ -20,6 +20,12 @@
       <NuxtLink to="/spaces" class="p-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors">
         <UIcon name="i-lucide-layout-grid" class="w-4 h-4" />
       </NuxtLink>
+      <NuxtLink to="/graph" class="p-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors">
+        <UIcon name="i-lucide-share-2" class="w-4 h-4" />
+      </NuxtLink>
+      <NuxtLink to="/serendipity" class="p-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors">
+        <UIcon name="i-lucide-shuffle" class="w-4 h-4" />
+      </NuxtLink>
       <NuxtLink to="/trash" class="p-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors">
         <UIcon name="i-lucide-trash-2" class="w-4 h-4" />
       </NuxtLink>

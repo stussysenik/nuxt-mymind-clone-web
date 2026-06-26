@@ -28,7 +28,9 @@ export default defineNuxtConfig({
     redirectOptions: {
       login: '/login',
       callback: '/confirm',
-      exclude: ['/login', '/signup', '/confirm'],
+      // Guest/demo mode: core browsing routes are viewable without auth.
+      // Server endpoints scope to 'demo-user'. Tighten when real auth is wired.
+      exclude: ['/', '/graph', '/spaces', '/spaces/*', '/trash', '/serendipity', '/settings', '/login', '/signup', '/confirm'],
     },
   },
 

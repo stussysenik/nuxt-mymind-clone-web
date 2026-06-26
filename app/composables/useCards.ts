@@ -4,6 +4,7 @@ export function useCards() {
   const cards = useState<Card[]>('cards', () => [])
   const loading = ref(false)
   const error = ref<string | null>(null)
+  const step = useStepFeedback()
 
   async function fetchCards(params?: { type?: string; tag?: string; offset?: number }) {
     loading.value = true
@@ -28,7 +29,6 @@ export function useCards() {
   }
 
   async function saveCard(req: SaveCardRequest): Promise<string | null> {
-    // Optimistic insert — add placeholder immediately
     const tempId = `temp-${Date.now()}`
     const optimisticCard: Card = {
       id: tempId,
@@ -45,43 +45,71 @@ export function useCards() {
       deleted_at: null,
       archived_at: null,
     }
-    cards.value = [optimisticCard, ...cards.value]
 
-    try {
-      const res = await $fetch<{ id: string; status: string }>('/api/save', {
-        method: 'POST',
-        body: req,
-      })
-      // Replace temp card with real id
+    const res = await step.run(
+      () => $fetch<{ id: string; status: string }>('/api/save', { method: 'POST', body: req }),
+      {
+        subSteps: [
+          { key: 'scraping', label: 'Reading…' },
+          { key: 'classifying', label: 'Tagging…' },
+          { key: 'embedding', label: 'Indexing…' },
+        ],
+        optimistic: () => { cards.value = [optimisticCard, ...cards.value] },
+        rollback: () => { cards.value = cards.value.filter(c => c.id !== tempId) },
+      },
+    )
+
+    if (res) {
       const idx = cards.value.findIndex(c => c.id === tempId)
-      if (idx !== -1) {
-        cards.value[idx] = { ...cards.value[idx]!, id: res.id }
-      }
+      if (idx !== -1) cards.value[idx] = { ...cards.value[idx]!, id: res.id }
       return res.id
     }
-    catch (e: unknown) {
-      // Rollback
-      cards.value = cards.value.filter(c => c.id !== tempId)
-      error.value = e instanceof Error ? e.message : 'Save failed'
-      return null
-    }
+    error.value = 'Save failed'
+    return null
   }
 
   async function deleteCard(id: string) {
-    cards.value = cards.value.filter(c => c.id !== id)
-    try {
-      await $fetch(`/api/cards/${id}`, { method: 'DELETE' })
-    }
-    catch {
-      await fetchCards()
-    }
+    const snapshot = cards.value
+    await step.run(
+      () => $fetch(`/api/cards/${id}`, { method: 'DELETE' }),
+      {
+        optimistic: () => { cards.value = cards.value.filter(c => c.id !== id) },
+        rollback: () => { cards.value = snapshot },
+      },
+    )
+  }
+
+  async function updateCard(id: string, patch: Partial<Pick<Card, 'title' | 'tags' | 'content'>>) {
+    const snapshot = cards.value
+    await step.run(
+      () => $fetch(`/api/cards/${id}`, { method: 'PATCH', body: patch }),
+      {
+        optimistic: () => {
+          cards.value = cards.value.map(c => c.id === id ? { ...c, ...patch } : c)
+        },
+        rollback: () => { cards.value = snapshot },
+      },
+    )
+  }
+
+  async function archiveCard(id: string) {
+    const snapshot = cards.value
+    await step.run(
+      () => $fetch(`/api/cards/${id}/archive`, { method: 'POST' }),
+      {
+        optimistic: () => { cards.value = cards.value.filter(c => c.id !== id) },
+        rollback: () => { cards.value = snapshot },
+      },
+    )
   }
 
   async function searchCards(q: string): Promise<Card[]> {
     if (!q.trim()) return []
-    const data = await $fetch<{ cards: Card[] }>('/api/search', { query: { q } })
-    return data.cards
+    const data = await step.run(
+      () => $fetch<{ cards: Card[] }>('/api/search', { query: { q } }),
+    )
+    return data?.cards ?? []
   }
 
-  return { cards, loading, error, fetchCards, saveCard, deleteCard, searchCards }
+  return { cards, loading, error, fetchCards, saveCard, deleteCard, updateCard, archiveCard, searchCards }
 }
