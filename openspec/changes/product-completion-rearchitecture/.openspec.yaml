@@ -1,0 +1,4 @@
+id: product-completion-rearchitecture
+status: proposed
+dependencies:
+  - temporal-orchestration
