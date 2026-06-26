@@ -1,28 +1,19 @@
 import type { Card, CardType } from '~/types'
+import { getCardRepo } from '../utils/cardRepo'
 
 /**
- * Knowledge-graph data (shared contract: coordinator docs/graph-data-contract.md).
- * Nodes = cards, edges = shared-tag co-occurrence (weight = shared tag count).
+ * Knowledge-graph data. Nodes = cards, edges = shared-tag co-occurrence
+ * (weight = shared tag count). Tag-overlap is the current heuristic; the
+ * SurrealDB roadmap replaces it with thresholded kNN over embeddings.
  */
 export default defineEventHandler(async (event) => {
   const query = getQuery(event)
   const minWeight = Number(query.minWeight ?? 1)
   const cap = Number(query.limit ?? 200)
-  const db = getSupabaseAdmin()
 
-  const { data, error } = await db
-    .from('cards')
-    .select('id, title, type, tags')
-    .eq('user_id', 'demo-user')
-    .is('deleted_at', null)
-    .order('created_at', { ascending: false })
-    .limit(cap)
+  const { cards: full } = await getCardRepo().list({ view: 'active', limit: cap })
+  const cards = full as Pick<Card, 'id' | 'title' | 'type' | 'tags'>[]
 
-  if (error) throw createError({ statusCode: 500, message: error.message })
-
-  const cards = (data ?? []) as Pick<Card, 'id' | 'title' | 'type' | 'tags'>[]
-
-  // Edges: connect cards sharing >= 1 tag
   const edges: Array<{ source: string; target: string; weight: number }> = []
   const degree: Record<string, number> = {}
   for (let i = 0; i < cards.length; i++) {
@@ -43,10 +34,9 @@ export default defineEventHandler(async (event) => {
     label: (c.title ?? 'Untitled').slice(0, 40),
     type: c.type,
     tags: c.tags ?? [],
-    size: 4 + Math.min(degree[c.id] ?? 0, 12),
+    size: 4 + Math.min(degree[c.id] ?? 0, 12)
   }))
 
-  // Stats
   const byType: Record<string, number> = {}
   const tagCounts: Record<string, number> = {}
   for (const c of cards) {
@@ -61,6 +51,6 @@ export default defineEventHandler(async (event) => {
   return {
     nodes,
     edges,
-    stats: { total: cards.length, byType: byType as Record<CardType, number>, topTags },
+    stats: { total: cards.length, byType: byType as Record<CardType, number>, topTags }
   }
 })

@@ -3,7 +3,7 @@
     <div
       v-if="state !== 'idle'"
       ref="badgeEl"
-      class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-2.5 px-4 py-2.5 rounded-2xl shadow-xl border text-sm font-medium select-none"
+      class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-2.5 px-4 py-2.5 rounded-none shadow-hard border-2 text-sm font-medium select-none"
       :class="shellClass"
     >
       <!-- Step glyph -->
@@ -68,10 +68,9 @@ const label = computed(() => props.label ?? props.activeSubStep ?? LABELS[props.
 
 const shellClass = computed(() => {
   switch (props.state) {
-    case 'done': return 'bg-emerald-500 text-white border-emerald-400'
-    case 'error': return 'bg-red-500 text-white border-red-400'
-    case 'settling': return 'bg-neutral-900 text-emerald-300 border-neutral-700 dark:bg-white dark:text-emerald-600'
-    default: return 'bg-neutral-900 text-white border-neutral-700 dark:bg-white dark:text-neutral-900 dark:border-neutral-200'
+    case 'done': return 'bg-t-image text-paper border-line'
+    case 'error': return 'bg-accent text-paper border-line'
+    default: return 'bg-ink text-paper border-line'
   }
 })
 

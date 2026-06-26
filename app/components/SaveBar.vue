@@ -1,21 +1,21 @@
 <template>
   <div class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-full max-w-xl px-4">
     <form
-      class="flex items-center gap-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-2xl shadow-xl px-4 py-3"
+      :class="[panel(), 'flex items-center gap-2 px-3 py-2 shadow-hard']"
       @submit.prevent="handleSave"
     >
-      <UIcon name="i-lucide-plus" class="w-4 h-4 text-neutral-400 shrink-0" />
+      <UIcon name="i-lucide-plus" class="w-4 h-4 text-faint shrink-0" />
       <input
         v-model="input"
         type="text"
         placeholder="Paste a URL or type a note…"
-        class="flex-1 bg-transparent text-sm outline-none placeholder:text-neutral-400 dark:text-white"
+        class="flex-1 bg-transparent text-sm outline-none placeholder:text-faint text-ink"
         :disabled="saving"
       >
       <button
         type="submit"
         :disabled="!input.trim() || saving"
-        class="shrink-0 text-xs font-medium text-white bg-neutral-900 dark:bg-white dark:text-neutral-900 px-3 py-1.5 rounded-xl disabled:opacity-40 transition-opacity"
+        :class="actionButton({ variant: 'solid', size: 'md' })"
       >
         {{ saving ? 'Saving…' : 'Save' }}
       </button>
@@ -24,6 +24,8 @@
 </template>
 
 <script setup lang="ts">
+import { panel, actionButton } from '~/design/variants'
+
 const emit = defineEmits<{
   saved: [id: string]
 }>()

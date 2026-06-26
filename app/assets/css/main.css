@@ -1,18 +1,77 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
 
-@theme static {
-  --font-sans: 'Public Sans', sans-serif;
+/* ─────────────────────────────────────────────────────────────────────────
+   The Xerox / early-computing theme — the VALUE layer of the design system.
 
-  --color-green-50: #EFFDF5;
-  --color-green-100: #D9FBE8;
-  --color-green-200: #B3F5D1;
-  --color-green-300: #75EDAE;
-  --color-green-400: #00DC82;
-  --color-green-500: #00C16A;
-  --color-green-600: #00A155;
-  --color-green-700: #007F45;
-  --color-green-800: #016538;
-  --color-green-900: #0A5331;
-  --color-green-950: #052E16;
+   Every semantic token lives here once. Components reference them through the
+   CVA recipes in app/design/variants.ts (web) and the raw values in
+   app/design/tokens.ts (cross-stack). Re-skinning the whole app — every page,
+   in every shell — is editing these values. This file is that proof: the look
+   below is a pure token swap over the previous neutral theme; not one component
+   changed structurally.
+
+   Identity: warm paper desktop, near-black ink, square corners, hard 1-bit
+   offset shadows, a monospace UI. Xerox Star / early Macintosh.
+   ───────────────────────────────────────────────────────────────────────── */
+
+@theme static {
+  /* Monospace everywhere — the terminal/early-GUI signature. System stack: no
+     web-font load, no FOUT. */
+  --font-sans: ui-monospace, "SF Mono", "JetBrains Mono", "Menlo", "Consolas", monospace;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Menlo", "Consolas", monospace;
+
+  /* Surfaces & ink */
+  --color-paper: #d9d4c6;     /* the desktop */
+  --color-surface: #f5f2e9;   /* cards, panels — paper */
+  --color-surface-2: #e7e2d4; /* inset / hover */
+  --color-ink: #1b1813;       /* near-black ink (text + 1-bit borders) */
+  --color-line: #1b1813;      /* hard rules = ink */
+  --color-muted: #6a6353;     /* secondary text */
+  --color-faint: #8c8472;     /* tertiary text */
+  --color-accent: #b8341d;    /* the single signal colour (alert red) */
+
+  /* Per-type accents — muted, early-computing palette */
+  --color-t-article: #2f5d8a;
+  --color-t-image: #2e7d5b;
+  --color-t-note: #b5852a;
+  --color-t-product: #a23b6e;
+  --color-t-book: #6b4ea3;
+  --color-t-video: #b23a2e;
+  --color-t-social: #2b7d92;
+  --color-t-movie: #4a4f8c;
+  --color-t-audio: #2e8a7a;
+
+  /* Hard 1-bit offset shadows — no blur. The defining surface token. */
+  --shadow-hard-sm: 2px 2px 0 0 #1b1813;
+  --shadow-hard: 4px 4px 0 0 #1b1813;
+  --shadow-hard-lg: 7px 7px 0 0 #1b1813;
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background: var(--color-paper);
+  }
+
+  ::selection {
+    background: var(--color-ink);
+    color: var(--color-paper);
+  }
+
+  /* Square, ink-coloured scrollbars to match the GUI chrome. */
+  * {
+    scrollbar-color: var(--color-muted) transparent;
+  }
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
 }

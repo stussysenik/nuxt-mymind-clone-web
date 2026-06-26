@@ -42,8 +42,8 @@ function tick() {
   const ctx = cv?.getContext('2d')
   if (!ctx) return
   ctx.clearRect(0, 0, w, h)
-  const dark = document.documentElement.classList.contains('dark')
-  ctx.fillStyle = dark ? 'rgba(148,163,184,0.5)' : 'rgba(100,116,139,0.4)'
+  // Ink dots on paper — a faint drifting constellation echoing the graph view.
+  ctx.fillStyle = 'rgba(27,24,19,0.30)'
   for (const p of particles) {
     p.x += p.vx
     p.y += p.vy
@@ -54,7 +54,7 @@ function tick() {
     ctx.fill()
   }
   // faint links between near particles
-  ctx.strokeStyle = dark ? 'rgba(148,163,184,0.08)' : 'rgba(100,116,139,0.08)'
+  ctx.strokeStyle = 'rgba(27,24,19,0.08)'
   for (let i = 0; i < particles.length; i++) {
     for (let j = i + 1; j < particles.length; j++) {
       const a = particles[i]!

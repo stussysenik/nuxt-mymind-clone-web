@@ -17,22 +17,31 @@
     "@nuxtjs/supabase": "^1.5.0",
     "@pinia/nuxt": "^0.10.1",
     "@supabase/supabase-js": "^2.49.8",
-    "nuxt": "^4.4.8",
-    "pinia": "^3.0.2",
-    "tailwindcss": "^4.3.1",
-    "gsap": "^3.13.0",
+    "@temporalio/activity": "^1.18.1",
+    "@temporalio/client": "^1.18.1",
+    "@temporalio/worker": "^1.18.1",
+    "@temporalio/workflow": "^1.18.1",
+    "class-variance-authority": "^0.7.1",
     "d3-force": "^3.0.0",
     "d3-quadtree": "^3.0.0",
+    "effect": "^3.21.4",
+    "gsap": "^3.13.0",
+    "nuxt": "^4.4.8",
+    "pinia": "^3.0.2",
     "pixi.js": "^8.6.0",
-    "three": "^0.171.0"
+    "rxjs": "^7.8.2",
+    "surrealdb": "^2.0.4",
+    "tailwindcss": "^4.3.1",
+    "three": "^0.171.0",
+    "xstate": "^5.32.2"
   },
   "devDependencies": {
     "@nuxt/eslint": "^1.16.0",
+    "@types/d3-force": "^3.0.10",
+    "@types/three": "^0.171.0",
     "eslint": "^10.5.0",
     "typescript": "^6.0.3",
-    "vue-tsc": "^3.3.5",
-    "@types/d3-force": "^3.0.10",
-    "@types/three": "^0.171.0"
+    "vue-tsc": "^3.3.5"
   },
   "packageManager": "pnpm@11.8.0"
 }

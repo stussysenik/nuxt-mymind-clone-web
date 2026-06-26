@@ -1,5 +1,7 @@
 import type { SaveCardRequest, SaveCardResponse, CardType } from '~/types'
-import { enrichCard } from '../utils/glm'
+import { Connection, Client } from '@temporalio/client'
+import { enrichCard } from '../utils/nim'
+import { getCardRepo } from '../utils/cardRepo'
 
 const URL_TYPE_MAP: Record<string, CardType> = {
   'youtube.com': 'video',
@@ -13,7 +15,7 @@ const URL_TYPE_MAP: Record<string, CardType> = {
   'goodreads.com': 'book',
   'amazon.com': 'product',
   'spotify.com': 'audio',
-  'pinterest.com': 'image',
+  'pinterest.com': 'image'
 }
 
 function detectType(url?: string | null, explicit?: CardType): CardType {
@@ -31,48 +33,33 @@ function detectType(url?: string | null, explicit?: CardType): CardType {
 
 export default defineEventHandler(async (event) => {
   const body = await readBody<SaveCardRequest>(event)
-  const db = getSupabaseAdmin()
-
-  const userId = 'demo-user' // Replace with auth user id once auth is wired
-
+  const repo = getCardRepo()
   const type = detectType(body.url, body.type)
 
-  // Optimistic insert — return fast, enrich in background
-  const { data, error } = await db
-    .from('cards')
-    .insert({
-      user_id: userId,
-      type,
-      url: body.url ?? null,
-      title: body.title ?? null,
-      content: body.text ?? null,
-      image_url: body.image_url ?? null,
-      tags: [],
-      metadata: { source: body.source ?? 'web' },
-    })
-    .select('id')
-    .single()
+  // Optimistic insert — return fast, enrich in background.
+  const card = await repo.insert({
+    type,
+    url: body.url ?? null,
+    title: body.title ?? null,
+    content: body.text ?? null,
+    image_url: body.image_url ?? null,
+    metadata: { source: body.source ?? 'web' }
+  })
 
-  if (error || !data) {
-    throw createError({ statusCode: 500, message: error?.message ?? 'Insert failed' })
+  // Background enrichment — resilient via Temporal.io Workflow
+  try {
+    const address = process.env.TEMPORAL_ADDRESS || 'localhost:7233'
+    const connection = await Connection.connect({ address })
+    const client = new Client({ connection })
+    
+    await client.workflow.start('processCardWorkflow', {
+      taskQueue: 'mymind-queue',
+      workflowId: `enrich-card-${card.id}-${Date.now()}`,
+      args: [card.id, { url: body.url, title: body.title, text: body.text, type }],
+    })
+  } catch (err) {
+    console.error('Failed to dispatch Temporal workflow:', err)
   }
 
-  const cardId = data.id
-
-  // Background enrichment — don't await
-  enrichCard({ url: body.url, title: body.title, text: body.text, type })
-    .then(async (enriched) => {
-      await db
-        .from('cards')
-        .update({
-          title: enriched.title,
-          content: enriched.summary || body.text,
-          tags: enriched.tags,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', cardId)
-    })
-    .catch(() => {})
-
-  return { id: cardId, status: 'enriching' } satisfies SaveCardResponse
+  return { id: card.id, status: 'enriching' } satisfies SaveCardResponse
 })

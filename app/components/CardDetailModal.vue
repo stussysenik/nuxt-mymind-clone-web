@@ -1,34 +1,41 @@
 <template>
-  <Transition name="modal-fade">
+  <Transition
+    :css="false"
+    @enter="onEnter"
+    @leave="onLeave"
+  >
     <div
       v-if="card"
-      class="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm"
-      @click.self="$emit('close')"
+      ref="backdropEl"
+      class="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-ink/30 backdrop-blur-[2px]"
+      @click.self="requestClose"
     >
-      <div class="w-full max-w-lg max-h-[85vh] overflow-y-auto bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-100 dark:border-neutral-800 shadow-2xl">
-        <img v-if="card.image_url" :src="card.image_url" :alt="card.title ?? ''" class="w-full max-h-72 object-cover rounded-t-2xl">
+      <div ref="panelEl" :class="[panel(), 'w-full max-w-lg max-h-[85vh] overflow-y-auto shadow-hard-lg']">
+        <div v-if="card.image_url" class="border-b-2 border-line">
+          <img :src="card.image_url" :alt="card.title ?? ''" class="w-full max-h-72 object-cover">
+        </div>
 
         <div class="p-5 space-y-4">
           <!-- Editable title -->
           <input
             v-model="title"
-            class="w-full text-lg font-medium bg-transparent outline-none text-neutral-900 dark:text-white border-b border-transparent focus:border-neutral-300 dark:focus:border-neutral-600 pb-1"
+            class="w-full text-lg font-medium bg-transparent outline-none text-ink border-b-2 border-transparent focus:border-line pb-1"
             placeholder="Untitled"
             @blur="commit"
           >
 
           <!-- Meta -->
-          <div class="flex items-center gap-2 text-xs text-neutral-400">
-            <span class="uppercase tracking-wide">{{ card.type }}</span>
-            <a v-if="card.url" :href="card.url" target="_blank" class="text-blue-500 hover:underline truncate">{{ card.url }}</a>
+          <div class="flex items-center gap-2 text-xs text-faint">
+            <span class="uppercase tracking-wider">{{ card.type }}</span>
+            <a v-if="card.url" :href="card.url" target="_blank" class="text-t-article hover:underline truncate">{{ card.url }}</a>
           </div>
 
           <!-- Tags (editable, comma-separated) -->
           <div>
-            <label class="text-[10px] uppercase tracking-wide text-neutral-400">Tags</label>
+            <label class="text-[10px] uppercase tracking-wider text-faint">Tags</label>
             <input
               v-model="tagInput"
-              class="mt-1 w-full text-sm bg-neutral-50 dark:bg-neutral-800 rounded-lg px-3 py-2 outline-none focus:ring-2 ring-neutral-200 dark:ring-neutral-700"
+              :class="[inputBox({ size: 'md' }), 'mt-1']"
               placeholder="comma, separated, tags"
               @blur="commit"
             >
@@ -36,11 +43,11 @@
 
           <!-- Note (auto-save) -->
           <div>
-            <label class="text-[10px] uppercase tracking-wide text-neutral-400">Note</label>
+            <label class="text-[10px] uppercase tracking-wider text-faint">Note</label>
             <textarea
               v-model="note"
               rows="3"
-              class="mt-1 w-full text-sm bg-neutral-50 dark:bg-neutral-800 rounded-lg px-3 py-2 outline-none focus:ring-2 ring-neutral-200 dark:ring-neutral-700 resize-none"
+              :class="[inputBox({ size: 'md' }), 'mt-1 resize-none']"
               placeholder="Add a thought…"
               @blur="commit"
             />
@@ -48,13 +55,13 @@
 
           <!-- Actions -->
           <div class="flex items-center gap-2 pt-2">
-            <button class="text-xs px-3 py-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-600 hover:bg-neutral-200" @click="$emit('archive', card.id)">
-              <UIcon name="i-lucide-archive" class="w-3.5 h-3.5 inline mr-1" />Archive
+            <button :class="actionButton({ variant: 'subtle', size: 'md' })" @click="$emit('archive', card.id)">
+              <UIcon name="i-lucide-archive" class="w-3.5 h-3.5 mr-1" />Archive
             </button>
-            <button class="text-xs px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-950 text-red-500 hover:bg-red-100" @click="$emit('delete', card.id)">
-              <UIcon name="i-lucide-trash-2" class="w-3.5 h-3.5 inline mr-1" />Delete
+            <button :class="actionButton({ variant: 'danger', size: 'md' })" @click="$emit('delete', card.id)">
+              <UIcon name="i-lucide-trash-2" class="w-3.5 h-3.5 mr-1" />Delete
             </button>
-            <button class="ml-auto text-xs px-3 py-1.5 rounded-lg text-neutral-400 hover:text-neutral-600" @click="$emit('close')">Close</button>
+            <button class="ml-auto text-xs px-3 py-1.5 text-faint hover:text-ink transition-colors" @click="requestClose">Close</button>
           </div>
         </div>
       </div>
@@ -63,7 +70,12 @@
 </template>
 
 <script setup lang="ts">
+import { ref, watch, onUnmounted } from 'vue'
+import { gsap } from 'gsap'
+import { createActor } from 'xstate'
 import type { Card } from '~/types'
+import { panel, inputBox, actionButton } from '~/design/variants'
+import { modalMachine } from '~/machines/modalMachine'
 
 const props = defineProps<{ card: Card | null }>()
 const emit = defineEmits<{
@@ -76,6 +88,46 @@ const emit = defineEmits<{
 const title = ref('')
 const tagInput = ref('')
 const note = ref('')
+
+const backdropEl = ref<HTMLElement | null>(null)
+const panelEl = ref<HTMLElement | null>(null)
+
+let enterDone: (() => void) | null = null
+let leaveDone: (() => void) | null = null
+
+const actor = createActor(modalMachine.provide({
+  actions: {
+    animateOpen: () => {
+      if (!backdropEl.value || !panelEl.value) return
+      gsap.killTweensOf([backdropEl.value, panelEl.value])
+      
+      gsap.set(backdropEl.value, { opacity: 0 })
+      gsap.set(panelEl.value, { scale: 0.95, opacity: 0, y: 20 })
+      
+      gsap.to(backdropEl.value, { opacity: 1, duration: 0.3, ease: 'power2.out' })
+      gsap.to(panelEl.value, { scale: 1, opacity: 1, y: 0, duration: 0.4, ease: 'back.out(1.5)', onComplete: () => {
+        actor.send({ type: 'ANIMATION_END' })
+        enterDone?.()
+      }})
+    },
+    animateClose: () => {
+      if (!backdropEl.value || !panelEl.value) return
+      gsap.killTweensOf([backdropEl.value, panelEl.value])
+
+      gsap.to(backdropEl.value, { opacity: 0, duration: 0.2, ease: 'power2.in' })
+      gsap.to(panelEl.value, { scale: 0.95, opacity: 0, y: 10, duration: 0.2, ease: 'power2.in', onComplete: () => {
+        actor.send({ type: 'ANIMATION_END' })
+        leaveDone?.()
+      }})
+    }
+  }
+}))
+
+actor.start()
+
+onUnmounted(() => {
+  actor.stop()
+})
 
 watch(() => props.card, (c) => {
   if (c) {
@@ -90,9 +142,21 @@ function commit() {
   const tags = tagInput.value.split(',').map(t => t.trim()).filter(Boolean)
   emit('update', props.card.id, { title: title.value, tags, content: note.value })
 }
-</script>
 
-<style scoped>
-.modal-fade-enter-active, .modal-fade-leave-active { transition: opacity 0.2s ease; }
-.modal-fade-enter-from, .modal-fade-leave-to { opacity: 0; }
-</style>
+function onEnter(el: Element, done: () => void) {
+  enterDone = done
+  // Small nextTick to ensure refs are bound
+  setTimeout(() => {
+    actor.send({ type: 'OPEN', backdropElement: backdropEl.value as HTMLElement, panelElement: panelEl.value as HTMLElement })
+  }, 0)
+}
+
+function onLeave(el: Element, done: () => void) {
+  leaveDone = done
+  actor.send({ type: 'CLOSE' })
+}
+
+function requestClose() {
+  emit('close')
+}
+</script>

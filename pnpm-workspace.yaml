@@ -1,6 +1,8 @@
 allowBuilds:
   '@parcel/watcher': false
+  '@swc/core': set this to true or false
   '@tailwindcss/oxide': false
   esbuild: false
+  protobufjs: set this to true or false
   unrs-resolver: false
   vue-demi: false

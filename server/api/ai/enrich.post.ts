@@ -1,4 +1,5 @@
-import { enrichCard } from '../../utils/glm'
+import { enrichCard } from '../../utils/nim'
+import { getCardRepo } from '../../utils/cardRepo'
 
 export default defineEventHandler(async (event) => {
   const body = await readBody<{
@@ -10,19 +11,11 @@ export default defineEventHandler(async (event) => {
   }>(event)
 
   const enriched = await enrichCard(body)
-  const db = getSupabaseAdmin()
-
-  const { error } = await db
-    .from('cards')
-    .update({
-      title: enriched.title,
-      content: enriched.summary,
-      tags: enriched.tags,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', body.card_id)
-
-  if (error) throw createError({ statusCode: 500, message: error.message })
+  await getCardRepo().update(body.card_id, {
+    title: enriched.title,
+    content: enriched.summary,
+    tags: enriched.tags
+  })
 
   return enriched
 })

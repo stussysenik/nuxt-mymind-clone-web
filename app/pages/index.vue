@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-neutral-50 dark:bg-neutral-950">
+  <div class="min-h-screen bg-paper">
     <ClientOnly><AmbientCanvas /></ClientOnly>
     <NavBar @search="onSearch" />
 
@@ -9,12 +9,7 @@
         <button
           v-for="f in FILTERS"
           :key="f.value"
-          :class="[
-            'shrink-0 text-xs px-3 py-1.5 rounded-full border transition-colors',
-            activeFilter === f.value
-              ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 border-neutral-900 dark:border-white'
-              : 'border-neutral-200 dark:border-neutral-700 text-neutral-500 hover:border-neutral-400',
-          ]"
+          :class="filterPill({ active: activeFilter === f.value })"
           @click="setFilter(f.value)"
         >
           {{ f.label }}
@@ -22,24 +17,25 @@
       </div>
 
       <!-- Empty state -->
-      <div v-if="!loading && displayCards.length === 0" class="flex flex-col items-center justify-center py-32 text-neutral-400">
-        <UIcon name="i-lucide-brain" class="w-10 h-10 mb-3 opacity-30" />
+      <div v-if="!loading && displayCards.length === 0" class="flex flex-col items-center justify-center py-32 text-muted">
+        <UIcon name="i-lucide-brain" class="w-10 h-10 mb-3 opacity-40" />
         <p class="text-sm">Your mind is empty. Start saving.</p>
       </div>
 
       <!-- Masonry grid -->
       <MasonryGrid v-else :gap="12">
         <MindCard
-          v-for="card in displayCards"
+          v-for="(card, index) in displayCards"
           :key="card.id"
           :card="card"
+          :index="index"
           @open="openCard"
           @delete="removeCard"
         />
       </MasonryGrid>
 
       <div v-if="loading" class="flex justify-center py-12">
-        <UIcon name="i-lucide-loader-2" class="w-5 h-5 animate-spin text-neutral-400" />
+        <UIcon name="i-lucide-loader-2" class="w-5 h-5 animate-spin text-muted" />
       </div>
     </main>
 
@@ -57,6 +53,7 @@
 
 <script setup lang="ts">
 import type { Card } from '~/types'
+import { filterPill } from '~/design/variants'
 
 useSeoMeta({ title: 'mymind' })
 
