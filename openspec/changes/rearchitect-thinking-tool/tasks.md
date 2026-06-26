@@ -10,7 +10,7 @@ Ordered by dependency. Each phase is independently buildable/verifiable. `[x]` =
 - [x] Add deps: `surrealdb` (2.0.4), `effect` (3.21.4). Added `SURREAL_URL/NS/DB/TOKEN/USER/PASS` to runtime config + `.env.example`. **Verified: build passes.**
 - [x] `server/utils/surreal.ts`: Effect `SurrealLive` scoped layer (env-driven connect/auth/use ns+db, token-or-user/pass), typed errors `SurrealError | NotFound | ValidationError`, exponential retry schedule, `query`/`runSurreal` helpers. **Verified: build passes.**
 - [~] Surreal schema authored (`surreal/schema.surql`): `card`/`space` docs, `related` edges (`weight`, `kind`), FTS analyzer/index. HNSW cosine index left commented until embedding `d` frozen (Phase 2). **Apply pending live creds.**
-- [ ] Rewrite every `server/api/**` handler onto Effect+Surreal (save, cards CRUD, archive/restore, search, graph). Remove `server/utils/supabase.ts`.
+- [x] Rewrite every `server/api/**` handler onto Effect+Surreal (save, cards CRUD, archive/restore, search, graph). Remove `server/utils/supabase.ts`. **Verified: build + typecheck pass.**
 - [ ] Migration script Supabase→Surreal: resumable by `created_at` cursor, bounded concurrency, field-fidelity preserved. **Verify: row counts match; spot-check fidelity.** _(needs live creds)_
 - [ ] Remove `@nuxtjs/supabase`, `@supabase/supabase-js`, Pinecone usage + env. **Verify: build + grep clean.**
 

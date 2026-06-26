@@ -73,11 +73,11 @@ onMounted(() => {
   lineSeg = new THREE.LineSegments(lineGeo, lineMat)
   scene.add(lineSeg)
 
-  sim = forceSimulation(nodes as never)
+  sim = forceSimulation(nodes as any)
     .force('charge', forceManyBody().strength(-140))
-    .force('link', forceLink(props.data.edges as never).id((d: never) => (d as GraphNode).id).distance(70))
+    .force('link', forceLink(props.data.edges as any).id((d: any) => (d as GraphNode).id).distance(70))
     .force('center', forceCenter(0, 0))
-    .force('collide', forceCollide().radius((d: never) => (d as GraphNode).size + 4))
+    .force('collide', forceCollide().radius((d: any) => (d as GraphNode).size + 4))
 
   // pseudo-3D: jitter z via charge on a third axis
   sim.on('tick', () => {

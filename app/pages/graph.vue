@@ -28,15 +28,18 @@
       <div ref="stageEl" class="relative flex-1 overflow-hidden">
         <ClientOnly>
           <template v-if="data && stageW > 0">
-            <GraphCanvas2D
+            <!-- Lazy* so each renderer's heavy lib (d3 / pixi.js / three.js)
+                 is fetched only when that renderer is actually selected,
+                 instead of bundling all three into the graph route. -->
+            <LazyGraphCanvas2D
               v-if="renderer === 'canvas2d'"
               :data="data" :width="stageW" :height="stageH" @select="onSelect"
             />
-            <GraphWebGL
+            <LazyGraphWebGL
               v-else-if="renderer === 'webgl'"
               :data="data" :width="stageW" :height="stageH" @select="onSelect"
             />
-            <GraphThree
+            <LazyGraphThree
               v-else
               :data="data" :width="stageW" :height="stageH" @select="onSelect"
             />

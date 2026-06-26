@@ -1,8 +1,8 @@
-import { getCardRepo, type CardView } from '../../utils/cardRepo'
+import { getCardRepo } from '../../utils/cardRepo'
 
 export default defineEventHandler(async (event) => {
   const query = getQuery(event)
-  const view: CardView = query.deleted ? 'deleted' : query.archived ? 'archived' : 'active'
+  const view = query.deleted ? 'deleted' : query.archived ? 'archived' : 'active'
 
   return getCardRepo().list({
     view,

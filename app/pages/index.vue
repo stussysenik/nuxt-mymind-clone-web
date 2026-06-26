@@ -74,7 +74,9 @@ const detail = ref<Card | null>(null)
 
 const displayCards = computed(() => searchResults.value ?? cards.value)
 
-await fetchCards()
+// `cards` is SSR-shared via useState, so the server fetch is serialized to the
+// client. Only fetch when empty to avoid a duplicate request on hydration.
+if (!cards.value.length) await fetchCards()
 
 async function setFilter(type: string) {
   activeFilter.value = type

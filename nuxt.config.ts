@@ -24,6 +24,9 @@ export default defineNuxtConfig({
     nvidiaNimApiKey: process.env.NVIDIA_NIM_API_KEY || '',
     nvidiaNimBase: process.env.NVIDIA_NIM_BASE || 'https://integrate.api.nvidia.com/v1',
     nvidiaNimModel: process.env.NVIDIA_NIM_MODEL || 'moonshotai/kimi-k2.6',
+    // Supabase — the live card store today (server-only service-role key, RLS bypass).
+    supabaseUrl: process.env.SUPABASE_URL || '',
+    supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
     // SurrealDB — same code for Surreal Cloud and self-hosted; only these values differ.
     surrealUrl: process.env.SURREAL_URL || '',
     surrealNs: process.env.SURREAL_NS || 'mymind',
@@ -45,7 +48,7 @@ export default defineNuxtConfig({
       callback: '/confirm',
       // Guest/demo mode: core browsing routes are viewable without auth.
       // Server endpoints scope to 'demo-user'. Tighten when real auth is wired.
-      exclude: ['/', '/graph', '/spaces', '/spaces/*', '/trash', '/serendipity', '/settings', '/login', '/signup', '/confirm'],
+      exclude: ['/', '/graph', '/spaces', '/spaces/*', '/serendipity', '/archive', '/trash', '/settings', '/login', '/signup', '/confirm'],
     },
   },
 

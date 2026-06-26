@@ -7,11 +7,24 @@ export interface NIMMessage {
   content: string
 }
 
+// Resolve NIM config from Nuxt's runtime config inside Nitro, falling back to
+// raw env vars when this module runs outside Nuxt — i.e. in the standalone
+// Temporal worker process, where `useRuntimeConfig` is undefined.
+function nimConfig() {
+  try {
+    const c = useRuntimeConfig()
+    return { base: c.nvidiaNimBase as string, apiKey: c.nvidiaNimApiKey as string, model: c.nvidiaNimModel as string }
+  } catch {
+    return {
+      base: process.env.NVIDIA_NIM_BASE || 'https://integrate.api.nvidia.com/v1',
+      apiKey: process.env.NVIDIA_NIM_API_KEY || '',
+      model: process.env.NVIDIA_NIM_MODEL || 'moonshotai/kimi-k2.6'
+    }
+  }
+}
+
 export async function callNIM(messages: NIMMessage[], maxTokens = 500): Promise<string> {
-  const config = useRuntimeConfig()
-  const base = config.nvidiaNimBase
-  const apiKey = config.nvidiaNimApiKey
-  const model = config.nvidiaNimModel
+  const { base, apiKey, model } = nimConfig()
 
   if (!apiKey) throw new Error('NVIDIA_NIM_API_KEY not configured')
 
@@ -54,8 +67,7 @@ export interface Enriched {
 export async function enrichCard(content: EnrichInput): Promise<Enriched> {
   // No model key (e.g. the credential-free demo) → local heuristic enrichment,
   // so the "AI enriches in the background" flow still visibly works.
-  const config = useRuntimeConfig()
-  if (!config.nvidiaNimApiKey) return heuristicEnrich(content)
+  if (!nimConfig().apiKey) return heuristicEnrich(content)
 
   const prompt = `You are a knowledge card enricher. Given content, extract a clean title, 3-5 relevant tags, and a 1-sentence summary.
 Respond ONLY as JSON: {"title": "...", "tags": ["...", "..."], "summary": "..."}

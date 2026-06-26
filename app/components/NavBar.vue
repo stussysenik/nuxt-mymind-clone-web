@@ -38,10 +38,15 @@ const emit = defineEmits<{
   search: [query: string]
 }>()
 
+// Order mirrors the canonical Next.js variant: primary tabs
+// (Everything → Spaces → Serendipity → Graph) then secondary
+// (Archive → Trash → Settings).
 const LINKS = [
-  { to: '/spaces', icon: 'i-lucide-layout-grid', label: 'Spaces' },
-  { to: '/graph', icon: 'i-lucide-share-2', label: 'Knowledge graph' },
+  { to: '/', icon: 'i-lucide-layout-grid', label: 'Everything' },
+  { to: '/spaces', icon: 'i-lucide-sparkles', label: 'Spaces' },
   { to: '/serendipity', icon: 'i-lucide-shuffle', label: 'Serendipity' },
+  { to: '/graph', icon: 'i-lucide-network', label: 'Knowledge graph' },
+  { to: '/archive', icon: 'i-lucide-archive', label: 'Archive' },
   { to: '/trash', icon: 'i-lucide-trash-2', label: 'Trash' },
   { to: '/settings', icon: 'i-lucide-settings', label: 'Settings' }
 ]

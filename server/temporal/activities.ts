@@ -1,16 +1,28 @@
-import { enrichCard } from '../utils/nim'
-import { getCardRepo } from '../utils/cardRepo'
-import type { CardType } from '~/types'
+// Temporal activities run inside the standalone worker process (plain Node),
+// NOT inside Nitro — so nothing here may touch Nuxt auto-imports
+// (`useRuntimeConfig`, `createError`, the `getCardRepo` seam). We talk to
+// SurrealDB by interpreting the repo's Effect programs against the live layer
+// directly, and read all config from `process.env` (loaded in `worker.ts`).
+//
+// The worker is only ever dispatched to when SurrealDB is configured (see
+// `save.post.ts`), so persistence here can assume a real Surreal connection.
 
-export async function enrichCardActivity(input: { url?: string | null, title?: string | null, text?: string | null, type: CardType }) {
-  try {
-    return await enrichCard(input)
-  } catch (error) {
-    throw error // Let Temporal handle retries
-  }
+import { Effect } from 'effect'
+import { SurrealLive } from '../utils/surreal'
+import { updateCard } from '../utils/surrealRepo'
+import { enrichCard, type EnrichInput } from '../utils/nim'
+
+const runBg = <A, E>(program: Effect.Effect<A, E, never>) =>
+  Effect.runPromise(program)
+
+export async function enrichCardActivity(input: EnrichInput) {
+  // Throwing here is intentional: Temporal applies the workflow's retry policy.
+  return enrichCard(input)
 }
 
-export async function updateCardActivity(id: string, patch: { title?: string, content?: string | null, tags?: string[] }) {
-  const repo = getCardRepo()
-  await repo.update(id, patch)
+export async function updateCardActivity(
+  id: string,
+  patch: { title?: string; content?: string | null; tags?: string[] }
+) {
+  await runBg(updateCard(id, patch).pipe(Effect.provide(SurrealLive)))
 }

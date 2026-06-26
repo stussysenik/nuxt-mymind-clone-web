@@ -1,18 +1,18 @@
 import type { Card, CardType } from '~/types'
-import { getSupabaseAdmin } from './supabase'
 import { buildDemoCards } from './demoSeed'
 
 // ─────────────────────────────────────────────────────────────────────────
 // CardRepo — the data-layer seam.
 //
 // Every server handler talks to this interface, never to a database directly.
-// Two implementations sit behind it:
-//   • supabaseRepo — the live store (current production path)
+// Three implementations sit behind it:
+//   • surrealRepo  — the pivot-target store (SurrealDB Cloud/self-hosted)
+//   • supabaseRepo — the live store today (shared Supabase project)
 //   • demoRepo     — a seeded in-memory store for the credential-free demo
 //
-// Selection is automatic: no Supabase creds (or DEMO_MODE=true) → demo. This is
-// also the exact seam the planned SurrealDB kernel slots into — swapping the
-// store is a new implementation here, zero handler changes. See openspec/.
+// Selection is automatic and ordered: Surreal wins once SURREAL_URL is set
+// (so the future cutover is just an env var), else Supabase when its env is
+// present, else the demo seed.
 // ─────────────────────────────────────────────────────────────────────────
 
 const DEMO_USER = 'demo-user'
@@ -39,7 +39,7 @@ export interface InsertInput {
 export type CardPatch = Partial<Pick<Card, 'title' | 'tags' | 'content'>>
 
 export interface CardRepo {
-  readonly mode: 'supabase' | 'demo' | 'surreal'
+  readonly mode: 'demo' | 'surreal' | 'supabase'
   list(opts: ListOpts): Promise<{ cards: Card[]; total: number }>
   get(id: string): Promise<Card | null>
   insert(input: InsertInput): Promise<Card>
@@ -52,22 +52,27 @@ export interface CardRepo {
 
 // ── Selection ────────────────────────────────────────────────────────────
 
-function supabaseConfigured(): boolean {
-  const config = useRuntimeConfig()
-  const url = process.env.SUPABASE_URL || config.public.supabaseUrl
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || config.public.supabaseAnonKey
-  return Boolean(url && key)
-}
-
 function demoForced(): boolean {
   const v = process.env.DEMO_MODE
   return v === '1' || v === 'true'
 }
 
-function surrealConfigured(): boolean {
+export function surrealConfigured(): boolean {
   const config = useRuntimeConfig()
   const url = process.env.SURREAL_URL || config.surrealUrl
   return Boolean(url)
+}
+
+export function supabaseConfigured(): boolean {
+  const url = process.env.SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (url && key) return true
+  try {
+    const config = useRuntimeConfig()
+    return Boolean(config.supabaseUrl && config.supabaseServiceRoleKey)
+  } catch {
+    return false
+  }
 }
 
 export function getCardRepo(): CardRepo {
@@ -77,179 +82,56 @@ export function getCardRepo(): CardRepo {
   return demoRepo
 }
 
-import { query, runSurreal } from './surreal'
+import { runSurreal } from './surreal'
+import { supabaseRepo } from './supabaseRepo'
+import {
+  listCards,
+  getCard,
+  insertCard,
+  updateCard,
+  softDeleteCard,
+  archiveCard,
+  restoreCard,
+  searchCards
+} from './surrealRepo'
 
 const surrealRepo: CardRepo = {
   mode: 'surreal',
 
-  async list({ view = 'active', type, tag, limit = 50, offset = 0 }) {
-    let filter = ''
-    if (view === 'deleted') filter = 'deleted_at IS NOT NONE'
-    else if (view === 'archived') filter = 'deleted_at IS NONE AND archived_at IS NOT NONE'
-    else filter = 'deleted_at IS NONE AND archived_at IS NONE'
-
-    if (type) filter += ` AND type = $type`
-    if (tag) filter += ` AND $tag IN tags`
-
-    const q = `
-      SELECT * FROM card WHERE ${filter} ORDER BY created_at DESC LIMIT $limit START $offset;
-      SELECT count() FROM card WHERE ${filter} GROUP ALL;
-    `
-    const res = await runSurreal(query<[Card[], Array<{count: number}>]>(q, { type, tag, limit, offset }))
-    const cards = res[0] || []
-    const total = res[1]?.[0]?.count || 0
-    return { cards, total }
+  async list(opts) {
+    return runSurreal(listCards(opts))
   },
 
   async get(id) {
-    const res = await runSurreal(query<[Card[]]>('SELECT * FROM type::thing("card", $id)', { id }))
-    return res[0]?.[0] || null
+    try {
+      return await runSurreal(getCard(id))
+    } catch {
+      return null
+    }
   },
 
   async insert(input) {
-    const id = Date.now().toString(36)
-    const res = await runSurreal(query<[Card[]]>(`
-      CREATE type::thing("card", $id) CONTENT {
-        user_id: $user_id,
-        type: $type,
-        url: $url,
-        title: $title,
-        content: $content,
-        image_url: $image_url,
-        tags: [],
-        metadata: $metadata,
-        created_at: time::now(),
-        updated_at: time::now()
-      }
-    `, {
-      id,
-      user_id: DEMO_USER,
-      type: input.type,
-      url: input.url ?? null,
-      title: input.title ?? null,
-      content: input.content ?? null,
-      image_url: input.image_url ?? null,
-      metadata: input.metadata ?? {}
-    }))
-    return res[0][0]
+    return runSurreal(insertCard(input))
   },
 
   async update(id, patch) {
-    const row: Record<string, unknown> = { updated_at: 'time::now()' }
-    if (patch.title !== undefined) row.title = patch.title
-    if (patch.tags !== undefined) row.tags = patch.tags
-    if (patch.content !== undefined) row.content = patch.content
-    
-    // Build update string dynamically
-    const sets = Object.keys(row).map(k => `${k} = $${k}`).join(', ')
-    await runSurreal(query(`UPDATE type::thing("card", $id) SET ${sets}`, { id, ...row }))
+    await runSurreal(updateCard(id, patch))
   },
 
   async softDelete(id) {
-    await runSurreal(query(`UPDATE type::thing("card", $id) SET deleted_at = time::now()`, { id }))
+    await runSurreal(softDeleteCard(id))
   },
 
   async archive(id) {
-    await runSurreal(query(`UPDATE type::thing("card", $id) SET archived_at = time::now()`, { id }))
+    await runSurreal(archiveCard(id))
   },
 
   async restore(id) {
-    await runSurreal(query(`UPDATE type::thing("card", $id) SET deleted_at = NONE, archived_at = NONE`, { id }))
+    await runSurreal(restoreCard(id))
   },
 
   async search(q) {
-    const res = await runSurreal(query<[Card[]]>(`
-      SELECT * FROM card 
-      WHERE deleted_at IS NONE AND 
-      (string::lowercase(title) CONTAINS string::lowercase($q) OR string::lowercase(content) CONTAINS string::lowercase($q) OR $q IN tags)
-      ORDER BY created_at DESC LIMIT 30
-    `, { q }))
-    return res[0] || []
-  }
-}
-
-// ── Supabase implementation ────────────────────────────────────────────────
-
-const supabaseRepo: CardRepo = {
-  mode: 'supabase',
-
-  async list({ view = 'active', type, tag, limit = 50, offset = 0 }) {
-    const db = getSupabaseAdmin()
-    let q = db.from('cards').select('*', { count: 'exact' })
-      .eq('user_id', DEMO_USER)
-      .order('created_at', { ascending: false })
-
-    if (view === 'deleted') q = q.not('deleted_at', 'is', null)
-    else if (view === 'archived') q = q.is('deleted_at', null).not('archived_at', 'is', null)
-    else q = q.is('deleted_at', null).is('archived_at', null)
-
-    if (type) q = q.eq('type', type)
-    if (tag) q = q.contains('tags', [tag])
-    q = q.range(offset, offset + limit - 1)
-
-    const { data, error, count } = await q
-    if (error) throw createError({ statusCode: 500, message: error.message })
-    return { cards: (data ?? []) as Card[], total: count ?? 0 }
-  },
-
-  async get(id) {
-    const db = getSupabaseAdmin()
-    const { data } = await db.from('cards').select('*').eq('id', id).eq('user_id', DEMO_USER).maybeSingle()
-    return (data as Card) ?? null
-  },
-
-  async insert(input) {
-    const db = getSupabaseAdmin()
-    const { data, error } = await db.from('cards').insert({
-      user_id: DEMO_USER,
-      type: input.type,
-      url: input.url ?? null,
-      title: input.title ?? null,
-      content: input.content ?? null,
-      image_url: input.image_url ?? null,
-      tags: [],
-      metadata: input.metadata ?? {}
-    }).select('*').single()
-    if (error || !data) throw createError({ statusCode: 500, message: error?.message ?? 'Insert failed' })
-    return data as Card
-  },
-
-  async update(id, patch) {
-    const db = getSupabaseAdmin()
-    const row: Record<string, unknown> = { updated_at: new Date().toISOString() }
-    if (patch.title !== undefined) row.title = patch.title
-    if (patch.tags !== undefined) row.tags = patch.tags
-    if (patch.content !== undefined) row.content = patch.content
-    const { error } = await db.from('cards').update(row).eq('id', id).eq('user_id', DEMO_USER)
-    if (error) throw createError({ statusCode: 500, message: error.message })
-  },
-
-  async softDelete(id) {
-    const db = getSupabaseAdmin()
-    const { error } = await db.from('cards').update({ deleted_at: new Date().toISOString() }).eq('id', id).eq('user_id', DEMO_USER)
-    if (error) throw createError({ statusCode: 500, message: error.message })
-  },
-
-  async archive(id) {
-    const db = getSupabaseAdmin()
-    const { error } = await db.from('cards').update({ archived_at: new Date().toISOString() }).eq('id', id).eq('user_id', DEMO_USER)
-    if (error) throw createError({ statusCode: 500, message: error.message })
-  },
-
-  async restore(id) {
-    const db = getSupabaseAdmin()
-    const { error } = await db.from('cards').update({ deleted_at: null, archived_at: null }).eq('id', id).eq('user_id', DEMO_USER)
-    if (error) throw createError({ statusCode: 500, message: error.message })
-  },
-
-  async search(q) {
-    const db = getSupabaseAdmin()
-    const { data, error } = await db.from('cards').select('*')
-      .eq('user_id', DEMO_USER).is('deleted_at', null)
-      .or(`title.ilike.%${q}%,content.ilike.%${q}%`)
-      .order('created_at', { ascending: false }).limit(30)
-    if (error) throw createError({ statusCode: 500, message: error.message })
-    return (data ?? []) as Card[]
+    return runSurreal(searchCards(q))
   }
 }
 

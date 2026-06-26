@@ -8,7 +8,9 @@
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
     "lint": "eslint .",
-    "typecheck": "nuxt typecheck"
+    "typecheck": "nuxt typecheck",
+    "worker": "tsx server/temporal/worker.ts",
+    "stack": "bash scripts/dev-all.sh"
   },
   "dependencies": {
     "@iconify-json/lucide": "^1.2.114",
@@ -40,6 +42,7 @@
     "@types/d3-force": "^3.0.10",
     "@types/three": "^0.171.0",
     "eslint": "^10.5.0",
+    "tsx": "^4.22.4",
     "typescript": "^6.0.3",
     "vue-tsc": "^3.3.5"
   },
