@@ -79,14 +79,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { gsap } from 'gsap'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { createActor } from 'xstate'
 import type { Card } from '~/types'
 import type { CardType } from '~/design/tokens'
 import { cardTypeIcon } from '~/design/tokens'
 import { cardSurface, cardBadge, cardTag } from '~/design/variants'
 import { cardMachine } from '~/machines/cardMachine'
+import { resolveEngine } from '~/motion/engines'
 
 const props = defineProps<{ card: Card, index?: number }>()
 const emit = defineEmits<{
@@ -99,63 +99,42 @@ const typeIcon = computed(() => cardTypeIcon(props.card.type))
 const cardEl = ref<HTMLElement | null>(null)
 const actionsEl = ref<HTMLElement | null>(null)
 
-let enterTween: gsap.core.Tween | null = null
-let hoverTween: gsap.core.Tween | null = null
-let actionsTween: gsap.core.Tween | null = null
-let leaveTween: gsap.core.Tween | null = null
+// The active engine is read fresh at each gesture, so a ⌘K switch applies on the
+// next interaction. The animations themselves live in the engine implementations.
+const { id: engineId } = useMotionEngine()
+const eng = () => resolveEngine(engineId.value)
 
 const actor = createActor(cardMachine.provide({
   actions: {
     animateEnter: () => {
       if (!cardEl.value) return
-      enterTween?.kill()
-      gsap.set(cardEl.value, { opacity: 0, y: 30, scale: 0.95 })
-      enterTween = gsap.to(cardEl.value, {
-        opacity: 1,
-        y: 0,
-        scale: 1,
-        duration: 0.5,
-        delay: Math.min((props.index || 0) * 0.05, 0.5), // Cap the max delay so it doesn't wait forever on huge lists
-        ease: 'back.out(1.2)',
-        onComplete: () => actor.send({ type: 'ANIMATION_END' })
-      })
+      eng().cardEnter(cardEl.value, props.index ?? 0, () => actor.send({ type: 'ANIMATION_END' }))
     },
     animateHoverIn: () => {
       if (!cardEl.value || !actionsEl.value) return
-      hoverTween?.kill()
-      actionsTween?.kill()
-      hoverTween = gsap.to(cardEl.value, { y: -2, duration: 0.2, ease: 'power2.out' })
-      actionsTween = gsap.to(actionsEl.value, { opacity: 1, pointerEvents: 'auto', duration: 0.2, ease: 'power2.out' })
+      eng().cardHover(cardEl.value, actionsEl.value, true)
     },
     animateHoverOut: () => {
       if (!cardEl.value || !actionsEl.value) return
-      hoverTween?.kill()
-      actionsTween?.kill()
-      hoverTween = gsap.to(cardEl.value, { y: 0, duration: 0.25, ease: 'power2.out' })
-      actionsTween = gsap.to(actionsEl.value, { opacity: 0, pointerEvents: 'none', duration: 0.15, ease: 'power2.out' })
+      eng().cardHover(cardEl.value, actionsEl.value, false)
     },
     animateLeave: () => {
       if (!cardEl.value) return
-      enterTween?.kill()
-      hoverTween?.kill()
-      actionsTween?.kill()
-      leaveTween?.kill()
-      leaveTween = gsap.to(cardEl.value, {
-        opacity: 0,
-        scale: 0.9,
-        y: 10,
-        duration: 0.3,
-        ease: 'power2.in',
-        onComplete: () => {
-          actor.send({ type: 'ANIMATION_END' })
-          emit('delete', props.card.id)
-        }
+      eng().cardLeave(cardEl.value, () => {
+        actor.send({ type: 'ANIMATION_END' })
+        emit('delete', props.card.id)
       })
     }
   }
 }))
 
 actor.start()
+
+// Re-run the entrance with the newly-chosen engine so switching in ⌘K is
+// instantly visible across the whole grid — the "feel the difference" payoff.
+watch(engineId, () => {
+  if (cardEl.value) eng().cardEnter(cardEl.value, props.index ?? 0)
+})
 
 onMounted(() => {
   if (cardEl.value) {
@@ -165,10 +144,6 @@ onMounted(() => {
 
 onUnmounted(() => {
   actor.stop()
-  enterTween?.kill()
-  hoverTween?.kill()
-  actionsTween?.kill()
-  leaveTween?.kill()
 })
 
 function onHoverIn() {

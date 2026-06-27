@@ -22,5 +22,6 @@ const { state, progress, activeSubStep, reset } = useStepFeedback()
       :active-sub-step="activeSubStep"
       @dismiss="reset"
     />
+    <CommandPalette />
   </UApp>
 </template>

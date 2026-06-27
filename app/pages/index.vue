@@ -21,6 +21,23 @@
           </button>
         </div>
 
+        <!-- Pick one colour → the whole app re-skins (math derives the palette). -->
+        <ThemePicker class="shrink-0" />
+
+        <!-- ⌘K: swap the animation engine and feel the difference. -->
+        <button
+          class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 border-2 border-line bg-surface text-muted hover:bg-surface-2 transition-colors"
+          title="Switch animation engine (⌘K)"
+          aria-label="Switch animation engine"
+          @click="cmdkOpen = true"
+        >
+          <UIcon
+            name="i-lucide-sparkles"
+            class="w-3.5 h-3.5"
+          />
+          <kbd class="text-[10px] tracking-wide">⌘K</kbd>
+        </button>
+
         <div class="shrink-0 flex border-2 border-line">
           <button
             v-for="opt in VIEWS"
@@ -141,6 +158,8 @@ const VIEWS = [
 const TYPE_ORDER: CardType[] = ['article', 'image', 'note', 'video', 'book', 'product', 'social', 'movie', 'audio']
 
 const { cards, loading, fetchCards, deleteCard, updateCard, archiveCard, searchCards } = useCards()
+// Shared with <CommandPalette>: the button opens the same ⌘K palette.
+const cmdkOpen = useState('cmdk-open', () => false)
 const activeFilter = ref('')
 const view = ref<'grid' | 'list'>('grid')
 const searchResults = ref<Card[] | null>(null)
