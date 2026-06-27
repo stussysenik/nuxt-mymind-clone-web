@@ -6,24 +6,21 @@ export function useCards() {
   const error = ref<string | null>(null)
   const step = useStepFeedback()
 
-  async function fetchCards(params?: { type?: string; tag?: string; offset?: number }) {
+  async function fetchCards(params?: { type?: string, tag?: string, offset?: number, limit?: number }) {
     loading.value = true
     error.value = null
     try {
-      const data = await $fetch<{ cards: Card[]; total: number }>('/api/cards', { query: params })
+      const data = await $fetch<{ cards: Card[], total: number }>('/api/cards', { query: params })
       if (params?.offset && params.offset > 0) {
         cards.value.push(...data.cards)
-      }
-      else {
+      } else {
         cards.value = data.cards
       }
       return data.total
-    }
-    catch (e: unknown) {
+    } catch (e: unknown) {
       error.value = e instanceof Error ? e.message : 'Failed to fetch cards'
       return 0
-    }
-    finally {
+    } finally {
       loading.value = false
     }
   }
@@ -43,20 +40,20 @@ export function useCards() {
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
       deleted_at: null,
-      archived_at: null,
+      archived_at: null
     }
 
     const res = await step.run(
-      () => $fetch<{ id: string; status: string }>('/api/save', { method: 'POST', body: req }),
+      () => $fetch<{ id: string, status: string }>('/api/save', { method: 'POST', body: req }),
       {
         subSteps: [
           { key: 'scraping', label: 'Reading…' },
           { key: 'classifying', label: 'Tagging…' },
-          { key: 'embedding', label: 'Indexing…' },
+          { key: 'embedding', label: 'Indexing…' }
         ],
         optimistic: () => { cards.value = [optimisticCard, ...cards.value] },
-        rollback: () => { cards.value = cards.value.filter(c => c.id !== tempId) },
-      },
+        rollback: () => { cards.value = cards.value.filter(c => c.id !== tempId) }
+      }
     )
 
     if (res) {
@@ -74,8 +71,8 @@ export function useCards() {
       () => $fetch(`/api/cards/${id}`, { method: 'DELETE' }),
       {
         optimistic: () => { cards.value = cards.value.filter(c => c.id !== id) },
-        rollback: () => { cards.value = snapshot },
-      },
+        rollback: () => { cards.value = snapshot }
+      }
     )
   }
 
@@ -87,8 +84,8 @@ export function useCards() {
         optimistic: () => {
           cards.value = cards.value.map(c => c.id === id ? { ...c, ...patch } : c)
         },
-        rollback: () => { cards.value = snapshot },
-      },
+        rollback: () => { cards.value = snapshot }
+      }
     )
   }
 
@@ -98,15 +95,15 @@ export function useCards() {
       () => $fetch(`/api/cards/${id}/archive`, { method: 'POST' }),
       {
         optimistic: () => { cards.value = cards.value.filter(c => c.id !== id) },
-        rollback: () => { cards.value = snapshot },
-      },
+        rollback: () => { cards.value = snapshot }
+      }
     )
   }
 
   async function searchCards(q: string): Promise<Card[]> {
     if (!q.trim()) return []
     const data = await step.run(
-      () => $fetch<{ cards: Card[] }>('/api/search', { query: { q } }),
+      () => $fetch<{ cards: Card[] }>('/api/search', { query: { q } })
     )
     return data?.cards ?? []
   }

@@ -17,6 +17,7 @@
     "@iconify-json/simple-icons": "^1.2.86",
     "@nuxt/ui": "^4.9.0",
     "@nuxtjs/supabase": "^1.5.0",
+    "@picocss/pico": "^2.1.1",
     "@pinia/nuxt": "^0.10.1",
     "@supabase/supabase-js": "^2.49.8",
     "@temporalio/activity": "^1.18.1",

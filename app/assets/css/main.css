@@ -1,6 +1,13 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
 
+/* Pico CSS — conditional build: every rule is scoped under `.pico`, so it styles
+   ONLY the semantic feed/list views we opt in, leaving the other shells' Tailwind
+   markup untouched. Its `:where()` selectors are zero-specificity, so any Tailwind
+   utility applied inside `.pico` still wins. We let Pico own the bare HTML, then
+   bridge its variables to the Xerox identity below — Pico shines, the concept stays. */
+@import "@picocss/pico/css/pico.conditional.min.css" layer(pico);
+
 /* ─────────────────────────────────────────────────────────────────────────
    The Xerox / early-computing theme — the VALUE layer of the design system.
 
@@ -74,4 +81,58 @@
 @utility scrollbar-none {
   scrollbar-width: none;
   &::-webkit-scrollbar { display: none; }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Pico ↔ Xerox bridge. `.pico` (specificity 0,1,0) overrides Pico's own
+   `:where(:root)` defaults (0,0,0), so semantic HTML inside a `.pico` scope
+   inherits the paper/ink/mono/square-corner identity instead of Pico's stock
+   blue-on-white. Re-skinning still lives in the @theme tokens above; this just
+   maps those token values onto Pico's variable names.
+   ───────────────────────────────────────────────────────────────────────── */
+.pico {
+  --pico-font-family: var(--font-sans);
+  --pico-font-family-sans-serif: var(--font-sans);
+  --pico-font-family-monospace: var(--font-mono);
+  --pico-line-height: 1.4;
+  --pico-border-radius: 0;            /* square corners — the Xerox signature */
+  --pico-border-width: 2px;
+  --pico-spacing: 1rem;
+
+  --pico-background-color: var(--color-paper);
+  --pico-color: var(--color-ink);
+  --pico-h1-color: var(--color-ink);
+  --pico-h2-color: var(--color-ink);
+  --pico-h3-color: var(--color-ink);
+  --pico-h4-color: var(--color-ink);
+  --pico-h5-color: var(--color-ink);
+  --pico-h6-color: var(--color-ink);
+  --pico-muted-color: var(--color-muted);
+  --pico-muted-border-color: var(--color-line);
+  --pico-border-color: var(--color-line);
+
+  /* the single signal colour drives every Pico "primary" hook */
+  --pico-primary: var(--color-accent);
+  --pico-primary-background: var(--color-ink);
+  --pico-primary-hover-background: var(--color-accent);
+  --pico-primary-border: var(--color-line);
+  --pico-primary-hover-border: var(--color-line);
+  --pico-primary-underline: var(--color-accent);
+  --pico-primary-focus: color-mix(in oklab, var(--color-accent) 30%, transparent);
+
+  /* cards/panels = paper with the hard 1-bit offset shadow, no blur */
+  --pico-card-background-color: var(--color-surface);
+  --pico-card-border-color: var(--color-line);
+  --pico-card-box-shadow: var(--shadow-hard);
+  --pico-card-sectioning-background-color: var(--color-surface-2);
+
+  --pico-form-element-background-color: var(--color-surface-2);
+  --pico-form-element-border-color: var(--color-line);
+  --pico-form-element-color: var(--color-ink);
+  --pico-form-element-focus-color: var(--color-accent);
+  --pico-form-element-placeholder-color: var(--color-faint);
+
+  --pico-mark-background-color: var(--color-ink);
+  --pico-mark-color: var(--color-paper);
+  --pico-code-background-color: var(--color-surface-2);
 }
