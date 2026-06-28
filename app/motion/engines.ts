@@ -175,7 +175,38 @@ const ENGINES: Record<EngineId, MotionEngine> = {
   motion: motionEngine
 }
 
+// Reduced-motion engine: lands every element on its rest state immediately, no
+// travel/overshoot, still firing `done` so the state machines complete. Honors
+// `prefers-reduced-motion: reduce` without making the UI feel broken.
+const reducedEngine: MotionEngine = {
+  id: 'css',
+  cardEnter(el, _index, done) {
+    el.style.opacity = '1'
+    el.style.transform = 'none'
+    done?.()
+  },
+  cardHover(el, actions, hovering) {
+    actions.style.opacity = hovering ? '1' : '0'
+    actions.style.pointerEvents = hovering ? 'auto' : 'none'
+  },
+  cardLeave(_el, done) {
+    done()
+  },
+  modal(backdrop, panel, open, done) {
+    backdrop.style.opacity = open ? '1' : '0'
+    panel.style.opacity = open ? '1' : '0'
+    panel.style.transform = 'none'
+    done()
+  }
+}
+
+function prefersReducedMotion(): boolean {
+  return !!(import.meta.client && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+}
+
+// Resolved fresh at each gesture, so toggling the OS setting takes effect live.
 export function resolveEngine(id: EngineId): MotionEngine {
+  if (prefersReducedMotion()) return reducedEngine
   return ENGINES[id] ?? gsapEngine
 }
 

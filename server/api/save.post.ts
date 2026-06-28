@@ -2,6 +2,7 @@ import type { SaveCardRequest, SaveCardResponse, CardType } from '~/types'
 import type { Client } from '@temporalio/client'
 import { getCardRepo, surrealConfigured, type CardRepo } from '../utils/cardRepo'
 import { enrichCard } from '../utils/nim'
+import { scrapeOpenGraph } from '../utils/scrape'
 
 const URL_TYPE_MAP: Record<string, CardType> = {
   'youtube.com': 'video',
@@ -53,14 +54,24 @@ async function getTemporalClient(): Promise<Client> {
 type EnrichArgs = { url?: string | null; title?: string | null; text?: string | null; type: CardType }
 
 // In-process enrichment for demo mode or when Temporal is unreachable. Runs
-// fire-and-forget so the save response stays fast (optimistic UI).
+// fire-and-forget so the save response stays fast (optimistic UI). For URL saves
+// it first scrapes Open Graph metadata, so a real thumbnail and a human title
+// land on the card — the AI summary then enriches on top of that.
 async function enrichInline(repo: CardRepo, cardId: string, input: EnrichArgs) {
   try {
-    const enriched = await enrichCard(input)
+    const scraped = input.url ? await scrapeOpenGraph(input.url) : null
+    const enriched = await enrichCard({
+      ...input,
+      title: input.title ?? scraped?.title ?? null,
+      text: input.text ?? scraped?.description ?? null
+    })
     await repo.update(cardId, {
       title: enriched.title,
-      content: enriched.summary || (input.text ?? null),
-      tags: enriched.tags
+      content: enriched.summary || scraped?.description || (input.text ?? null),
+      tags: enriched.tags,
+      // Only write an image when we actually found one — never clobber a
+      // user-provided thumbnail with null.
+      ...(scraped?.image ? { image_url: scraped.image } : {})
     })
   } catch (err) {
     console.error('Inline enrichment failed:', err)

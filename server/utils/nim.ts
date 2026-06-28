@@ -100,7 +100,7 @@ export function heuristicEnrich(content: EnrichInput): Enriched {
   if (!title && content.url) {
     try {
       const u = new URL(content.url)
-      const slug = u.pathname.split('/').filter(Boolean).pop() ?? u.hostname
+      const slug = u.pathname.split('/').findLast(Boolean) ?? u.hostname
       title = decodeURIComponent(slug).replace(/[-_]+/g, ' ').replace(/\.\w+$/, '').trim()
       title = title ? title.replace(/\b\w/g, c => c.toUpperCase()) : u.hostname.replace('www.', '')
     }

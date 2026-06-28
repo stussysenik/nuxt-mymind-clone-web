@@ -70,7 +70,7 @@
         @click.stop="onDelete"
       >
         <UIcon
-          name="i-lucide-trash-2"
+          name="i-ph-trash-light"
           class="w-3.5 h-3.5"
         />
       </button>

@@ -120,6 +120,7 @@ export const supabaseRepo: CardRepo = {
     if (patch.title !== undefined) fields.title = patch.title
     if (patch.tags !== undefined) fields.tags = patch.tags
     if (patch.content !== undefined) fields.content = patch.content
+    if (patch.image_url !== undefined) fields.image_url = patch.image_url
     const { error } = await client().from('cards').update(fields).eq('id', id)
     if (error) fail(error)
   },

@@ -2,7 +2,7 @@
   <div class="min-h-screen bg-paper">
     <NavBar />
 
-    <main class="pt-20 pb-32 px-4 md:px-6 max-w-screen-2xl mx-auto">
+    <main id="main" class="pt-20 pb-32 editorial-shell">
       <h1 class="text-sm font-medium text-muted mb-6">
         Spaces
       </h1>
@@ -30,7 +30,7 @@
           @click="createSpace"
         >
           <UIcon
-            name="i-lucide-plus"
+            name="i-ph-plus-light"
             class="w-4 h-4 text-faint mb-1"
           />
           <p class="text-sm text-faint">

@@ -44,11 +44,11 @@ const gridStyle = computed(() => ({
 }
 
 /* Designer-tuned column ramp — measured in container width, not screen width.
+   Capped at FOUR columns: inside the editorial measure (~1100px) a denser grid
+   makes cards too small to read, so the feed reflows 4 → 3 → 2 and stops there.
    Each step earns a column at a comfortable ~16rem min card width. */
 @container (min-width: 34rem) { .masonry-grid { column-count: 3; } }
 @container (min-width: 52rem) { .masonry-grid { column-count: 4; } }
-@container (min-width: 72rem) { .masonry-grid { column-count: 5; } }
-@container (min-width: 96rem) { .masonry-grid { column-count: 6; } }
 /* An explicit `columns` prop sets inline column-count, which wins over the ramp
    above (inline styles outrank stylesheet rules) — no extra guard needed. */
 </style>

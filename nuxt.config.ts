@@ -1,7 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   modules: [
-    '@nuxt/eslint',
     '@nuxt/ui',
     '@nuxtjs/supabase',
     '@pinia/nuxt',
@@ -49,15 +48,6 @@ export default defineNuxtConfig({
       // Guest/demo mode: core browsing routes are viewable without auth.
       // Server endpoints scope to 'demo-user'. Tighten when real auth is wired.
       exclude: ['/', '/graph', '/spaces', '/spaces/*', '/serendipity', '/archive', '/trash', '/settings', '/login', '/signup', '/confirm'],
-    },
-  },
-
-  eslint: {
-    config: {
-      stylistic: {
-        commaDangle: 'never',
-        braceStyle: '1tbs',
-      },
     },
   },
 })

@@ -2,7 +2,7 @@
   <div class="min-h-screen bg-paper">
     <NavBar />
 
-    <main class="pt-20 pb-32 px-6 max-w-lg mx-auto">
+    <main id="main" class="pt-20 pb-32 px-6 max-w-lg mx-auto">
       <h1 class="text-sm font-medium text-muted mb-6">
         Settings
       </h1>

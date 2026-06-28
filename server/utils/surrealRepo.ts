@@ -121,7 +121,7 @@ export function insertCard(input: {
   })
 }
 
-export function updateCard(id: string, patch: { title?: string | null; tags?: string[]; content?: string | null }) {
+export function updateCard(id: string, patch: { title?: string | null; tags?: string[]; content?: string | null; image_url?: string | null }) {
   return Effect.gen(function* () {
     const cleanId = extractId(id)
     // First verify if card exists
@@ -134,6 +134,7 @@ export function updateCard(id: string, patch: { title?: string | null; tags?: st
     if (patch.title !== undefined) { fields.push('title = $title'); bindings.title = patch.title }
     if (patch.tags !== undefined) { fields.push('tags = $tags'); bindings.tags = patch.tags }
     if (patch.content !== undefined) { fields.push('content = $content'); bindings.content = patch.content }
+    if (patch.image_url !== undefined) { fields.push('image_url = $image_url'); bindings.image_url = patch.image_url }
 
     yield* query(`UPDATE type::thing("card", $id) SET ${fields.join(', ')}`, bindings)
   })

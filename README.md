@@ -17,6 +17,26 @@ Use this template to get started with [Nuxt UI](https://ui.nuxt.com) quickly.
 
 > The starter template for Vue is on https://github.com/nuxt-ui-templates/starter-vue.
 
+## Data backend
+
+This app is a **thin client** of the shared `mymind-api` service — the single data
+source for all mymind stacks ([github.com/stussysenik/mymind-api](https://github.com/stussysenik/mymind-api),
+Elysia on Bun + SurrealDB Cloud). It holds **no** database logic or credentials of
+its own.
+
+All card/search/graph data is read and written through the typed Eden client:
+
+```ts
+import { createClient } from '@mymind/api/client'
+
+const client = createClient(apiBase, jwt) // apiBase from runtime config, native SurrealDB JWT
+const { data } = await client.v1.cards.get({ query: { view: 'active' } })
+```
+
+Requests authenticate with `Authorization: Bearer <jwt>` (native SurrealDB JWT); the
+API owns auth and record-level scoping. Set the API base URL via runtime config; no
+`SURREAL_*` / `SUPABASE_*` env is needed in this repo.
+
 ## Quick Start
 
 ```bash [Terminal]

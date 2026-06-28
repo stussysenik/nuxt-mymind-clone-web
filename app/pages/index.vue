@@ -3,7 +3,7 @@
     <ClientOnly><AmbientCanvas /></ClientOnly>
     <NavBar @search="onSearch" />
 
-    <main class="pt-20 pb-32 px-4 md:px-6 max-w-screen-2xl mx-auto">
+    <main id="main" class="pt-20 pb-32 editorial-shell">
       <!-- Controls: filter pills (scroll) + view toggle -->
       <div class="flex items-center gap-3 mb-6">
         <div class="flex gap-2 overflow-x-auto pb-1 scrollbar-none flex-1">
@@ -24,18 +24,18 @@
         <!-- Pick one colour → the whole app re-skins (math derives the palette). -->
         <ThemePicker class="shrink-0" />
 
-        <!-- ⌘K: swap the animation engine and feel the difference. -->
+        <!-- ⌘K: the command spine — every action + the dev engine switcher. -->
         <button
           class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 border-2 border-line bg-surface text-muted hover:bg-surface-2 transition-colors"
-          title="Switch animation engine (⌘K)"
-          aria-label="Switch animation engine"
+          title="Command menu"
+          aria-label="Open command palette"
           @click="cmdkOpen = true"
         >
           <UIcon
-            name="i-lucide-sparkles"
+            name="i-ph-command-light"
             class="w-3.5 h-3.5"
           />
-          <kbd class="text-[10px] tracking-wide">⌘K</kbd>
+          <Kbd keys="mod+k" />
         </button>
 
         <div class="shrink-0 flex border-2 border-line">
@@ -58,19 +58,20 @@
         </div>
       </div>
 
+      <!-- Error: distinct from empty, with a retry. -->
+      <FeedState
+        v-if="error && !displayCards.length"
+        state="error"
+        message="Couldn't load your mind."
+        @retry="refetch"
+      />
+
       <!-- Empty state -->
-      <div
-        v-if="!loading && displayCards.length === 0"
-        class="flex flex-col items-center justify-center py-32 text-muted"
-      >
-        <UIcon
-          name="i-lucide-brain"
-          class="w-10 h-10 mb-3 opacity-40"
-        />
-        <p class="text-sm">
-          {{ searchResults ? 'Nothing matches that search.' : 'Your mind is empty. Start saving.' }}
-        </p>
-      </div>
+      <FeedState
+        v-else-if="!loading && displayCards.length === 0"
+        state="empty"
+        :message="searchResults ? 'Nothing matches that search.' : 'Your mind is empty. Start saving.'"
+      />
 
       <!-- Grid view: container-query masonry -->
       <MasonryGrid
@@ -113,9 +114,13 @@
       <div
         v-if="loading"
         class="flex justify-center py-12"
+        role="status"
+        aria-live="polite"
+        aria-busy="true"
       >
+        <span class="sr-only">Loading more cards…</span>
         <UIcon
-          name="i-lucide-loader-2"
+          name="i-ph-circle-notch-light"
           class="w-5 h-5 animate-spin text-muted"
         />
       </div>
@@ -150,20 +155,30 @@ const TYPE_LABELS: Record<CardType, string> = {
 const PAGE = 250
 
 const VIEWS = [
-  { label: 'Grid', value: 'grid' as const, icon: 'i-lucide-layout-grid' },
-  { label: 'List', value: 'list' as const, icon: 'i-lucide-list' }
+  { label: 'Grid', value: 'grid' as const, icon: 'i-ph-squares-four-light' },
+  { label: 'List', value: 'list' as const, icon: 'i-ph-list-bullets-light' }
 ]
 
 // Stable display order for grouped sections.
 const TYPE_ORDER: CardType[] = ['article', 'image', 'note', 'video', 'book', 'product', 'social', 'movie', 'audio']
 
-const { cards, loading, fetchCards, deleteCard, updateCard, archiveCard, searchCards } = useCards()
+const { cards, loading, error, fetchCards, deleteCard, updateCard, archiveCard, searchCards } = useCards()
 // Shared with <CommandPalette>: the button opens the same ⌘K palette.
 const cmdkOpen = useState('cmdk-open', () => false)
 const activeFilter = ref('')
 const view = ref<'grid' | 'list'>('grid')
 const searchResults = ref<Card[] | null>(null)
 const detail = ref<Card | null>(null)
+
+// `v` cycles the chameleon view (grid ↔ list) from the keyboard.
+const { register } = useKeyboard()
+register({
+  id: 'cycle-view',
+  keys: 'v',
+  label: 'Toggle grid / list view',
+  group: 'View',
+  run: () => { view.value = view.value === 'grid' ? 'list' : 'grid' }
+})
 
 const total = ref(0)
 
@@ -177,6 +192,11 @@ const hasMore = computed(() => !searchResults.value && loaded.value < total.valu
 
 async function loadMore() {
   total.value = await fetchCards({ limit: PAGE, offset: cards.value.length })
+}
+
+// Retry from the error state — reload the first page.
+async function refetch() {
+  total.value = await fetchCards({ limit: PAGE })
 }
 
 const source = computed(() => searchResults.value ?? cards.value)
@@ -214,12 +234,18 @@ function setFilter(type: string) {
   activeFilter.value = type
 }
 
+// Stale-cancellation: a slow earlier response must never overwrite a later
+// query's results. Each call takes a sequence number; only the latest wins.
+let searchSeq = 0
 async function onSearch(q: string) {
   if (!q.trim()) {
+    searchSeq++ // invalidate any in-flight request
     searchResults.value = null
     return
   }
-  searchResults.value = await searchCards(q)
+  const seq = ++searchSeq
+  const res = await searchCards(q)
+  if (seq === searchSeq) searchResults.value = res
 }
 
 function openCard(card: Card) {

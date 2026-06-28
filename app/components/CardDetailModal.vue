@@ -75,7 +75,7 @@
               @click="$emit('archive', card.id)"
             >
               <UIcon
-                name="i-lucide-archive"
+                name="i-ph-archive-light"
                 class="w-3.5 h-3.5 mr-1"
               />Archive
             </button>
@@ -84,7 +84,7 @@
               @click="$emit('delete', card.id)"
             >
               <UIcon
-                name="i-lucide-trash-2"
+                name="i-ph-trash-light"
                 class="w-3.5 h-3.5 mr-1"
               />Delete
             </button>
@@ -102,7 +102,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted, onUnmounted } from 'vue'
+import { ref, watch, onUnmounted } from 'vue'
 import { createActor } from 'xstate'
 import type { Card } from '~/types'
 import { panel, inputBox, actionButton } from '~/design/variants'
@@ -151,24 +151,22 @@ const actor = createActor(modalMachine.provide({
 
 actor.start()
 
-// Esc closes the open card — the global keyboard affordance.
-function onKey(e: KeyboardEvent) {
-  if (e.key === 'Escape' && props.card) {
-    e.preventDefault()
-    requestClose()
-  }
-}
-onMounted(() => window.addEventListener('keydown', onKey))
-onUnmounted(() => {
-  window.removeEventListener('keydown', onKey)
-  actor.stop()
-})
+// Esc is owned by the global layer stack (design D4): while a card is open this
+// modal is the topmost dismissible layer, so one Esc closes it and nothing else.
+const { pushLayer } = useKeyboard()
+let popLayer: (() => void) | null = null
+
+onUnmounted(() => actor.stop())
 
 watch(() => props.card, (c) => {
   if (c) {
     title.value = c.title ?? ''
     tagInput.value = (c.tags ?? []).join(', ')
     note.value = (c.metadata?.note as string) ?? c.content ?? ''
+    popLayer = pushLayer('card-modal', requestClose)
+  } else {
+    popLayer?.()
+    popLayer = null
   }
 }, { immediate: true })
 

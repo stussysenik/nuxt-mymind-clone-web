@@ -8,7 +8,7 @@ import type { EngineId } from '~/motion/engines'
 
 const SEED_KEY = 'mymind:theme-seed'
 const ENGINE_KEY = 'mymind:motion-engine'
-const ENGINES: EngineId[] = ['css', 'gsap', 'motion']
+const ENGINES = new Set<EngineId>(['css', 'gsap', 'motion'])
 
 export default defineNuxtPlugin(() => {
   const seed = useState<string>('theme-seed', () => DEFAULT_SEED)
@@ -18,7 +18,7 @@ export default defineNuxtPlugin(() => {
     const savedSeed = localStorage.getItem(SEED_KEY)
     if (savedSeed) seed.value = savedSeed
     const savedEngine = localStorage.getItem(ENGINE_KEY) as EngineId | null
-    if (savedEngine && ENGINES.includes(savedEngine)) engine.value = savedEngine
+    if (savedEngine && ENGINES.has(savedEngine)) engine.value = savedEngine
   } catch { /* storage unavailable (private mode) — fall back to defaults */ }
 
   watch(seed, (v) => {

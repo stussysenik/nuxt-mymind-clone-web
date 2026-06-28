@@ -36,7 +36,7 @@ export interface InsertInput {
   metadata?: Record<string, unknown>
 }
 
-export type CardPatch = Partial<Pick<Card, 'title' | 'tags' | 'content'>>
+export type CardPatch = Partial<Pick<Card, 'title' | 'tags' | 'content' | 'image_url'>>
 
 export interface CardRepo {
   readonly mode: 'demo' | 'surreal' | 'supabase'
@@ -197,6 +197,7 @@ const demoRepo: CardRepo = {
     if (patch.title !== undefined) c.title = patch.title
     if (patch.tags !== undefined) c.tags = patch.tags
     if (patch.content !== undefined) c.content = patch.content
+    if (patch.image_url !== undefined) c.image_url = patch.image_url
     c.updated_at = new Date().toISOString()
   },
 

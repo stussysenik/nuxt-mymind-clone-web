@@ -53,6 +53,21 @@
   --shadow-hard-sm: 2px 2px 0 0 #1b1813;
   --shadow-hard: 4px 4px 0 0 #1b1813;
   --shadow-hard-lg: 7px 7px 0 0 #1b1813;
+
+  /* Editorial measure — the centered column width shared by every primary view.
+     Single source of truth for the `.editorial-shell` utility below; mirrored
+     cross-stack in app/design/tokens.ts (`layout.measure`). ~1100px. */
+  --editorial-measure: 69rem;
+}
+
+/* The editorial frame: one centered measure with breathing gutters, applied by
+   every primary view so switching views reads as re-rendering the same page.
+   margin-inline:auto creates the wide-viewport gutters; padding-inline keeps
+   content off the edge on narrow screens. Change the measure in one place above. */
+@utility editorial-shell {
+  max-inline-size: var(--editorial-measure);
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 4vw, 2rem);
 }
 
 @layer base {
@@ -70,6 +85,44 @@
   ::selection {
     background: var(--color-ink);
     color: var(--color-paper);
+  }
+
+  /* Visible focus for keyboard users — the substrate that makes the keyboard
+     system real. Pointer clicks don't trigger :focus-visible, so this stays
+     out of the way of mouse use while guaranteeing every focus stop is seen. */
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  /* Skip link: visually hidden until focused, then it parks at the top-left so a
+     keyboard user can jump straight past the chrome into the feed. */
+  .skip-link {
+    position: fixed;
+    top: 0.5rem;
+    left: 0.5rem;
+    z-index: 100;
+    padding: 0.5rem 0.85rem;
+    background: var(--color-ink);
+    color: var(--color-paper);
+    border: 2px solid var(--color-line);
+    transform: translateY(-150%);
+    transition: transform 120ms ease;
+  }
+  .skip-link:focus {
+    transform: translateY(0);
+  }
+
+  /* Honor the OS "reduce motion" preference as a global backstop. The JS motion
+     engines settle instantly on their own (resolveEngine swaps in a reduced
+     engine), and this covers any CSS transition/animation they don't own. */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 
   /* Square, ink-coloured scrollbars to match the GUI chrome. */

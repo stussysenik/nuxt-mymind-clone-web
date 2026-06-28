@@ -7,13 +7,15 @@
     "build": "nuxt build",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
-    "lint": "eslint .",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
     "typecheck": "nuxt typecheck",
+    "check": "oxlint && nuxt typecheck",
     "worker": "tsx server/temporal/worker.ts",
     "stack": "bash scripts/dev-all.sh"
   },
   "dependencies": {
-    "@iconify-json/lucide": "^1.2.114",
+    "@iconify-json/ph": "^1.2.2",
     "@iconify-json/simple-icons": "^1.2.86",
     "@nuxt/ui": "^4.9.0",
     "@nuxtjs/supabase": "^1.5.0",
@@ -40,10 +42,9 @@
     "xstate": "^5.32.2"
   },
   "devDependencies": {
-    "@nuxt/eslint": "^1.16.0",
     "@types/d3-force": "^3.0.10",
     "@types/three": "^0.171.0",
-    "eslint": "^10.5.0",
+    "oxlint": "^1.71.0",
     "tsx": "^4.22.4",
     "typescript": "^6.0.3",
     "vue-tsc": "^3.3.5"

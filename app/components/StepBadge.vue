@@ -8,8 +8,8 @@
     >
       <!-- Step glyph -->
       <span class="relative flex items-center justify-center w-4 h-4">
-        <UIcon v-if="state === 'done'" name="i-lucide-check" class="w-4 h-4" />
-        <UIcon v-else-if="state === 'error'" name="i-lucide-x" class="w-4 h-4" />
+        <UIcon v-if="state === 'done'" name="i-ph-check-light" class="w-4 h-4" />
+        <UIcon v-else-if="state === 'error'" name="i-ph-x-light" class="w-4 h-4" />
         <span v-else ref="spinnerEl" class="w-3.5 h-3.5 rounded-full border-2 border-current border-t-transparent" />
       </span>
 
@@ -32,7 +32,7 @@
         class="ml-1 opacity-70 hover:opacity-100"
         @click="$emit('dismiss')"
       >
-        <UIcon name="i-lucide-x" class="w-3.5 h-3.5" />
+        <UIcon name="i-ph-x-light" class="w-3.5 h-3.5" />
       </button>
     </div>
   </Transition>

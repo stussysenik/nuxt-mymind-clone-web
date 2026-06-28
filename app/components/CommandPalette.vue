@@ -4,58 +4,70 @@
       <div
         v-if="open"
         class="fixed inset-0 z-[80] flex items-start justify-center pt-[18vh] px-4 bg-ink/30 backdrop-blur-[2px]"
-        @click.self="open = false"
+        @click.self="close"
       >
         <div
           :class="[panel(), 'w-full max-w-md shadow-hard-lg']"
           role="dialog"
-          aria-label="Motion engine switcher"
+          aria-modal="true"
+          aria-label="Command palette"
         >
-          <div class="flex items-center gap-2 px-4 py-3 border-b-2 border-line">
-            <UIcon
-              name="i-lucide-sparkles"
-              class="w-4 h-4 text-faint"
-            />
-            <span class="text-xs uppercase tracking-wider text-faint">Animation engine</span>
-            <kbd class="ml-auto text-[10px] px-1.5 py-0.5 border border-line/40 text-faint">esc</kbd>
+          <!-- Filter -->
+          <div class="flex items-center gap-2 px-3 py-2.5 border-b-2 border-line">
+            <UIcon name="i-ph-magnifying-glass-light" class="w-4 h-4 text-faint shrink-0" />
+            <input
+              ref="inputEl"
+              v-model="query"
+              type="text"
+              placeholder="Type a command…"
+              aria-label="Filter commands"
+              class="flex-1 bg-transparent text-sm outline-none placeholder:text-faint text-ink"
+            >
+            <Kbd keys="esc" />
           </div>
 
-          <ul class="p-1.5">
-            <li
-              v-for="(e, i) in ENGINE_META"
-              :key="e.id"
-            >
-              <button
-                :class="[
-                  'w-full flex items-center gap-3 px-3 py-2.5 text-left transition-colors',
-                  i === cursor ? 'bg-ink text-paper' : 'hover:bg-surface-2'
-                ]"
-                @click="choose(e.id)"
-                @mouseenter="cursor = i"
+          <!-- Grouped, registry-driven command list -->
+          <ul
+            ref="listEl"
+            class="max-h-[50vh] overflow-y-auto p-1.5"
+            role="listbox"
+          >
+            <template v-for="group in grouped" :key="group.name">
+              <li
+                class="px-2 pt-2 pb-1 text-[10px] uppercase tracking-wider text-faint select-none"
               >
-                <span
-                  class="grid place-items-center w-6 h-6 shrink-0 border-2"
-                  :class="i === cursor ? 'border-paper' : 'border-line'"
+                {{ group.name }}
+              </li>
+              <li
+                v-for="item in group.items"
+                :key="item.id"
+                role="option"
+                :aria-selected="item.flatIndex === cursor"
+              >
+                <button
+                  :class="[
+                    'w-full flex items-center gap-3 px-3 py-2 text-left transition-colors',
+                    item.flatIndex === cursor ? 'bg-ink text-paper' : 'hover:bg-surface-2'
+                  ]"
+                  @click="runItem(item)"
+                  @mouseenter="cursor = item.flatIndex"
                 >
-                  <UIcon
-                    v-if="id === e.id"
-                    name="i-lucide-check"
-                    class="w-3.5 h-3.5"
-                  />
-                </span>
-                <span class="min-w-0">
-                  <span class="block text-sm font-medium">{{ e.label }}</span>
-                  <span
-                    class="block text-xs truncate"
-                    :class="i === cursor ? 'text-paper/70' : 'text-muted'"
-                  >{{ e.blurb }}</span>
-                </span>
-              </button>
+                  <span class="min-w-0 flex-1 text-sm truncate">{{ item.label }}</span>
+                  <Kbd v-if="item.keys" :keys="item.keys" />
+                </button>
+              </li>
+            </template>
+
+            <li
+              v-if="!flat.length"
+              class="px-3 py-6 text-center text-xs text-faint"
+            >
+              No matching commands.
             </li>
           </ul>
 
-          <p class="px-4 py-2 border-t-2 border-line text-[10px] text-faint">
-            ↑↓ to move · ↵ to apply · cards re-animate so you feel the difference
+          <p class="px-3 py-2 border-t-2 border-line text-[10px] text-faint">
+            ↑↓ to move · ↵ to run · esc to close
           </p>
         </div>
       </div>
@@ -64,48 +76,94 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { panel } from '~/design/variants'
-import { ENGINE_META, type EngineId } from '~/motion/engines'
+import { useKeyboard, type KeyAction } from '~/composables/useKeyboard'
+import { ENGINE_META } from '~/motion/engines'
 
-// Shared open state so a button anywhere (e.g. the front-page hint) can toggle
-// the same palette the ⌘K shortcut controls.
 const open = useState('cmdk-open', () => false)
-const { id } = useMotionEngine()
+const { register, pushLayer, actions } = useKeyboard()
+const { id: engineId } = useMotionEngine()
 
+// Dev-only affordance: the animation-engine switcher. `dev: true` means it is
+// registered and shown ONLY in dev builds — production palettes never list it.
+register(ENGINE_META.map(e => ({
+  id: `dev-engine-${e.id}`,
+  keys: '',
+  label: `Engine: ${e.label} — ${e.blurb}`,
+  group: 'Developer',
+  dev: true,
+  run: () => { engineId.value = e.id }
+})))
+
+const query = ref('')
 const cursor = ref(0)
+const inputEl = ref<HTMLInputElement | null>(null)
+const listEl = ref<HTMLElement | null>(null)
 
-// When opening, park the cursor on the currently-active engine.
-watch(open, (isOpen) => {
-  if (isOpen) cursor.value = Math.max(0, ENGINE_META.findIndex(e => e.id === id.value))
+const visible = computed(() =>
+  actions.filter(a => (!a.dev || import.meta.dev) && (a.when ? a.when() : true))
+)
+
+const flat = computed(() => {
+  const q = query.value.trim().toLowerCase()
+  const out: (KeyAction & { flatIndex: number })[] = []
+  for (const a of visible.value) {
+    if (q && !a.label.toLowerCase().includes(q)) continue
+    out.push(Object.assign({ flatIndex: out.length }, a))
+  }
+  return out
 })
 
-function choose(engine: EngineId) {
-  id.value = engine
+const grouped = computed(() => {
+  const order: string[] = []
+  const byGroup = new Map<string, (KeyAction & { flatIndex: number })[]>()
+  for (const item of flat.value) {
+    if (!byGroup.has(item.group)) { byGroup.set(item.group, []); order.push(item.group) }
+    byGroup.get(item.group)!.push(item)
+  }
+  return order.map(name => ({ name, items: byGroup.get(name)! }))
+})
+
+watch(open, async (isOpen) => {
+  if (isOpen) {
+    query.value = ''
+    cursor.value = 0
+    pushLayer('command-palette', () => { open.value = false })
+    await nextTick()
+    inputEl.value?.focus()
+  }
+})
+
+function close() { open.value = false }
+
+function runItem(item: { run: () => void | Promise<void> }) {
+  void item.run()
   open.value = false
 }
 
+// Arrow/Enter navigation is local to the open palette (the global listener
+// yields the keyboard to the topmost layer). Esc is owned by the layer stack.
 function onKey(e: KeyboardEvent) {
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-    e.preventDefault()
-    open.value = !open.value
-    return
-  }
   if (!open.value) return
-  if (e.key === 'Escape') {
+  const n = flat.value.length
+  if (e.key === 'ArrowDown') {
     e.preventDefault()
-    open.value = false
-  } else if (e.key === 'ArrowDown') {
-    e.preventDefault()
-    cursor.value = (cursor.value + 1) % ENGINE_META.length
+    cursor.value = n ? (cursor.value + 1) % n : 0
   } else if (e.key === 'ArrowUp') {
     e.preventDefault()
-    cursor.value = (cursor.value - 1 + ENGINE_META.length) % ENGINE_META.length
+    cursor.value = n ? (cursor.value - 1 + n) % n : 0
   } else if (e.key === 'Enter') {
     e.preventDefault()
-    choose(ENGINE_META[cursor.value]!.id)
+    const item = flat.value[cursor.value]
+    if (item) runItem(item)
   }
 }
+
+watch(cursor, async () => {
+  await nextTick()
+  listEl.value?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
+})
 
 onMounted(() => window.addEventListener('keydown', onKey))
 onUnmounted(() => window.removeEventListener('keydown', onKey))

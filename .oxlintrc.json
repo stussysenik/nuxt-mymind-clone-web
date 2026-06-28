@@ -1,0 +1,61 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "jsx-a11y", "vue"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error",
+    "style": "off",
+    "pedantic": "off"
+  },
+  "env": {
+    "browser": true,
+    "es2024": true,
+    "node": true
+  },
+  "globals": {
+    "defineNuxtConfig": "readonly",
+    "defineEventHandler": "readonly",
+    "readBody": "readonly",
+    "getQuery": "readonly",
+    "createError": "readonly",
+    "useRuntimeConfig": "readonly",
+    "defineNuxtPlugin": "readonly",
+    "useState": "readonly",
+    "useHead": "readonly",
+    "useSeoMeta": "readonly",
+    "useFetch": "readonly",
+    "useAsyncData": "readonly",
+    "navigateTo": "readonly",
+    "ref": "readonly",
+    "computed": "readonly",
+    "watch": "readonly",
+    "reactive": "readonly",
+    "onMounted": "readonly",
+    "onUnmounted": "readonly",
+    "onBeforeUnmount": "readonly",
+    "onScopeDispose": "readonly",
+    "getCurrentScope": "readonly",
+    "nextTick": "readonly",
+    "$fetch": "readonly",
+    "useKeyboard": "readonly",
+    "useMotionEngine": "readonly",
+    "useCards": "readonly",
+    "useTheme": "readonly",
+    "useStepFeedback": "readonly"
+  },
+  "rules": {
+    "import/no-unassigned-import": "off",
+    "no-await-in-loop": "off",
+    "no-underscore-dangle": "off",
+    "unicorn/no-array-sort": "off",
+    "promise/always-return": "off",
+    "promise/no-callback-in-promise": "off"
+  },
+  "ignorePatterns": [
+    ".nuxt/",
+    ".output/",
+    "dist/",
+    "node_modules/"
+  ]
+}

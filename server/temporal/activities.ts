@@ -11,6 +11,7 @@ import { Effect } from 'effect'
 import { SurrealLive } from '../utils/surreal'
 import { updateCard } from '../utils/surrealRepo'
 import { enrichCard, type EnrichInput } from '../utils/nim'
+import { scrapeOpenGraph, type ScrapedMeta } from '../utils/scrape'
 
 const runBg = <A, E>(program: Effect.Effect<A, E, never>) =>
   Effect.runPromise(program)
@@ -20,9 +21,13 @@ export async function enrichCardActivity(input: EnrichInput) {
   return enrichCard(input)
 }
 
+export async function scrapeCardActivity(url: string): Promise<ScrapedMeta> {
+  return scrapeOpenGraph(url)
+}
+
 export async function updateCardActivity(
   id: string,
-  patch: { title?: string; content?: string | null; tags?: string[] }
+  patch: { title?: string; content?: string | null; tags?: string[]; image_url?: string | null }
 ) {
   await runBg(updateCard(id, patch).pipe(Effect.provide(SurrealLive)))
 }

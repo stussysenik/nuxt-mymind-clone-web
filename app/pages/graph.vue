@@ -2,7 +2,7 @@
   <div class="min-h-screen bg-paper">
     <NavBar />
 
-    <main class="pt-14 h-screen flex flex-col">
+    <main id="main" class="pt-14 h-screen flex flex-col editorial-shell">
       <!-- Controls -->
       <div class="flex items-center gap-3 px-6 py-3 border-b-2 border-line">
         <h1 class="text-sm font-medium text-muted">
@@ -64,7 +64,7 @@
           <template #fallback>
             <div class="absolute inset-0 grid place-items-center text-muted">
               <UIcon
-                name="i-lucide-loader-2"
+                name="i-ph-circle-notch-light"
                 class="w-5 h-5 animate-spin"
               />
             </div>

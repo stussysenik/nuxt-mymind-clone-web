@@ -13,9 +13,10 @@
 
 import { cva, type VariantProps } from 'class-variance-authority'
 
-/** Card shell — square paper tile, hard 1-bit border, lifts on hover. */
+/** Card shell — square paper tile, hard 1-bit border, lifts on hover and presses
+ *  back down on click (the shadow collapses) for a tactile, physical feel. */
 export const cardSurface = cva(
-  'group relative overflow-hidden cursor-pointer rounded-none border-2 border-line bg-surface text-ink transition-[transform,box-shadow] duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-hard'
+  'group relative overflow-hidden cursor-pointer rounded-none border-2 border-line bg-surface text-ink transition-[transform,box-shadow] duration-150 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-hard active:translate-x-0 active:translate-y-0 active:shadow-none'
 )
 
 /** Type badge — `type` drives the accent (web realization of cardTypeMeta). */
@@ -44,9 +45,9 @@ export const cardTag = cva(
   'text-[10px] px-1.5 py-0.5 rounded-none border border-line/30 bg-surface-2 text-muted'
 )
 
-/** Filter / tab pill — square; selected inverts to solid ink. */
+/** Filter / tab pill — square; selected inverts to solid ink; nudges on press. */
 export const filterPill = cva(
-  'shrink-0 text-xs px-3 py-1.5 rounded-none border-2 border-line transition-colors',
+  'shrink-0 text-xs px-3 py-1.5 rounded-none border-2 border-line transition-[background-color,transform] active:translate-y-px',
   {
     variants: {
       active: {
@@ -95,9 +96,9 @@ export const inputBox = cva(
   }
 )
 
-/** Bare icon button — border appears on hover. */
+/** Bare icon button — border appears on hover, nudges on press. */
 export const iconButton = cva(
-  'inline-flex items-center justify-center p-2 rounded-none border-2 border-transparent text-muted transition-colors hover:border-line hover:text-ink'
+  'inline-flex items-center justify-center p-2 rounded-none border-2 border-transparent text-muted transition-[color,border-color,transform] hover:border-line hover:text-ink active:translate-y-px'
 )
 
 export type CardBadgeVariants = VariantProps<typeof cardBadge>

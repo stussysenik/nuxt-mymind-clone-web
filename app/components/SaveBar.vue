@@ -4,11 +4,12 @@
       :class="[panel(), 'flex items-center gap-2 px-3 py-2 shadow-hard']"
       @submit.prevent="handleSave"
     >
-      <UIcon name="i-lucide-plus" class="w-4 h-4 text-faint shrink-0" />
+      <UIcon name="i-ph-plus-light" class="w-4 h-4 text-faint shrink-0" />
       <input
         v-model="input"
         type="text"
         placeholder="Paste a URL or type a note…"
+        aria-label="Save a URL or note"
         class="flex-1 bg-transparent text-sm outline-none placeholder:text-faint text-ink"
         :disabled="saving"
       >

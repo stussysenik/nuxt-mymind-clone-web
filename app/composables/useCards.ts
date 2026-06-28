@@ -1,5 +1,11 @@
 import type { Card, SaveCardRequest } from '~/types'
 
+// Nuxt's typed-routes matcher recurses past TS's instantiation-depth limit when
+// $fetch is given a dynamic `/api/cards/${id}` URL (a known framework issue).
+// One loosely-typed indirection sidesteps it for every dynamic mutation; the
+// static reads/writes below keep full $fetch route typing.
+const apiFetch = $fetch as (url: string, opts?: Record<string, unknown>) => Promise<unknown>
+
 export function useCards() {
   const cards = useState<Card[]>('cards', () => [])
   const loading = ref(false)
@@ -68,7 +74,7 @@ export function useCards() {
   async function deleteCard(id: string) {
     const snapshot = cards.value
     await step.run(
-      () => $fetch(`/api/cards/${id}`, { method: 'DELETE' }),
+      () => apiFetch(`/api/cards/${id}`, { method: 'DELETE' }),
       {
         optimistic: () => { cards.value = cards.value.filter(c => c.id !== id) },
         rollback: () => { cards.value = snapshot }
@@ -79,7 +85,7 @@ export function useCards() {
   async function updateCard(id: string, patch: Partial<Pick<Card, 'title' | 'tags' | 'content'>>) {
     const snapshot = cards.value
     await step.run(
-      () => $fetch(`/api/cards/${id}`, { method: 'PATCH', body: patch }),
+      () => apiFetch(`/api/cards/${id}`, { method: 'PATCH', body: patch }),
       {
         optimistic: () => {
           cards.value = cards.value.map(c => c.id === id ? { ...c, ...patch } : c)
@@ -92,7 +98,7 @@ export function useCards() {
   async function archiveCard(id: string) {
     const snapshot = cards.value
     await step.run(
-      () => $fetch(`/api/cards/${id}/archive`, { method: 'POST' }),
+      () => apiFetch(`/api/cards/${id}/archive`, { method: 'POST' }),
       {
         optimistic: () => { cards.value = cards.value.filter(c => c.id !== id) },
         rollback: () => { cards.value = snapshot }

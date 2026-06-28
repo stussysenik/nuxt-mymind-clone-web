@@ -2,7 +2,7 @@
   <div class="min-h-screen bg-paper">
     <NavBar />
 
-    <main class="pt-14 h-screen flex flex-col items-center justify-center px-4">
+    <main id="main" class="pt-14 h-screen flex flex-col items-center justify-center px-4">
       <div v-if="current" class="w-full max-w-md">
         <Transition name="serendip" mode="out-in">
           <div :key="current.id" :class="[panel(), 'overflow-hidden shadow-hard-lg']">
@@ -20,13 +20,13 @@
 
         <div class="mt-6 flex items-center justify-center gap-3">
           <button :class="actionButton({ variant: 'subtle', size: 'lg' })" aria-label="Previous" @click="prev">
-            <UIcon name="i-lucide-arrow-left" class="w-4 h-4" />
+            <UIcon name="i-ph-arrow-left-light" class="w-4 h-4" />
           </button>
           <button :class="actionButton({ variant: 'solid', size: 'lg' })" @click="shuffle">
-            <UIcon name="i-lucide-shuffle" class="w-4 h-4 mr-1" /> Shuffle
+            <UIcon name="i-ph-shuffle-light" class="w-4 h-4 mr-1" /> Shuffle
           </button>
           <button :class="actionButton({ variant: 'subtle', size: 'lg' })" aria-label="Next" @click="next">
-            <UIcon name="i-lucide-arrow-right" class="w-4 h-4" />
+            <UIcon name="i-ph-arrow-right-light" class="w-4 h-4" />
           </button>
         </div>
         <p class="mt-4 text-center text-[11px] text-faint">← / → to navigate · space to shuffle</p>

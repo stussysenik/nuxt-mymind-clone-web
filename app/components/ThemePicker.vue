@@ -25,7 +25,7 @@
         :style="{ background: seed }"
       />
       <UIcon
-        name="i-lucide-pipette"
+        name="i-ph-eyedropper-light"
         class="relative w-3 h-3 mix-blend-difference text-white"
       />
       <input
