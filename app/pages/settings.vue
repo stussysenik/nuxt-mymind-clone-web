@@ -60,10 +60,10 @@
             Account
           </h2>
           <p class="text-sm text-muted">
-            Signed in as <span class="text-ink">{{ user?.email ?? 'guest' }}</span>
+            Signed in as <span class="text-ink">{{ email ?? 'guest' }}</span>
           </p>
           <button
-            v-if="user"
+            v-if="isAuthenticated"
             class="mt-3 text-xs text-accent hover:underline"
             @click="signOut"
           >
@@ -86,13 +86,12 @@ import { panel } from '~/design/variants'
 useSeoMeta({ title: 'Settings — mymind' })
 
 const colorMode = useColorMode()
-const user = useSupabaseUser()
-const supabase = useSupabaseClient()
+const { email, isAuthenticated, signout } = useAuth()
 
 const graphRenderer = useState<string>('pref-graph-renderer', () => 'canvas2d')
 
-async function signOut() {
-  await supabase.auth.signOut()
+function signOut() {
+  signout()
   navigateTo('/login')
 }
 </script>

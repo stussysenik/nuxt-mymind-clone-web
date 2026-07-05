@@ -22,3 +22,6 @@ logs
 .env
 .env.*
 !.env.example
+
+# Local data backups (Supabase history copies) — never commit user data
+backups/

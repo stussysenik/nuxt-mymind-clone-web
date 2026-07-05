@@ -1,26 +1,55 @@
-import type { Card, SaveCardRequest } from '~/types'
+import type { Card, SaveCardRequest, CardType } from '~/types'
+import { toLocalCard } from '~/lib/api'
 
-// Nuxt's typed-routes matcher recurses past TS's instantiation-depth limit when
-// $fetch is given a dynamic `/api/cards/${id}` URL (a known framework issue).
-// One loosely-typed indirection sidesteps it for every dynamic mutation; the
-// static reads/writes below keep full $fetch route typing.
-const apiFetch = $fetch as (url: string, opts?: Record<string, unknown>) => Promise<unknown>
+// URL → card type heuristic. It lives client-side now: the shared API's
+// `POST /v1/cards` takes an explicit type, so the shell classifies before saving
+// (ported verbatim from the old server save route). Enrichment itself — scrape,
+// AI tags, embedding — is the API's job and runs in the background after create.
+const URL_TYPE_MAP: Record<string, CardType> = {
+  'youtube.com': 'video', 'youtu.be': 'video', 'tiktok.com': 'video',
+  'twitter.com': 'social', 'x.com': 'social', 'instagram.com': 'social',
+  'reddit.com': 'social', 'linkedin.com': 'social', 'goodreads.com': 'book',
+  'amazon.com': 'product', 'spotify.com': 'audio', 'pinterest.com': 'image',
+}
+
+function detectType(url?: string | null, explicit?: CardType): CardType {
+  if (explicit) return explicit
+  if (!url) return 'note'
+  try {
+    const host = new URL(url).hostname.replace('www.', '')
+    for (const [domain, type] of Object.entries(URL_TYPE_MAP)) {
+      if (host.includes(domain)) return type
+    }
+  } catch { /* not a URL — fall through */ }
+  return 'article'
+}
 
 export function useCards() {
+  const api = useMymindApi()
   const cards = useState<Card[]>('cards', () => [])
   const loading = ref(false)
   const error = ref<string | null>(null)
   const step = useStepFeedback()
 
-  async function fetchCards(params?: { type?: string, tag?: string, offset?: number, limit?: number }) {
+  async function fetchCards(params?: { view?: 'active' | 'archived' | 'deleted', type?: string, tag?: string, offset?: number, limit?: number }) {
     loading.value = true
     error.value = null
     try {
-      const data = await $fetch<{ cards: Card[], total: number }>('/api/cards', { query: params })
+      const { data, error: err } = await api.v1.cards.get({
+        query: {
+          view: params?.view ?? 'active',
+          type: params?.type,
+          tag: params?.tag,
+          limit: params?.limit ?? 50,
+          offset: params?.offset ?? 0,
+        },
+      })
+      if (err || !data) throw new Error('Failed to fetch cards')
+      const mapped = data.cards.map(toLocalCard)
       if (params?.offset && params.offset > 0) {
-        cards.value.push(...data.cards)
+        cards.value.push(...mapped)
       } else {
-        cards.value = data.cards
+        cards.value = mapped
       }
       return data.total
     } catch (e: unknown) {
@@ -33,10 +62,11 @@ export function useCards() {
 
   async function saveCard(req: SaveCardRequest): Promise<string | null> {
     const tempId = `temp-${Date.now()}`
+    const type = detectType(req.url, req.type)
     const optimisticCard: Card = {
       id: tempId,
-      user_id: 'demo-user',
-      type: req.type ?? 'article',
+      user_id: 'me',
+      type,
       title: req.title ?? req.url ?? 'Saving…',
       content: req.text ?? null,
       url: req.url ?? null,
@@ -50,7 +80,18 @@ export function useCards() {
     }
 
     const res = await step.run(
-      () => $fetch<{ id: string, status: string }>('/api/save', { method: 'POST', body: req }),
+      async () => {
+        const { data, error: err } = await api.v1.cards.post({
+          type,
+          url: req.url ?? null,
+          title: req.title ?? null,
+          content: req.text ?? null,
+          image_url: req.image_url ?? null,
+          metadata: { source: req.source ?? 'web' },
+        })
+        if (err || !data) throw new Error('Save failed')
+        return data
+      },
       {
         subSteps: [
           { key: 'scraping', label: 'Reading…' },
@@ -63,9 +104,10 @@ export function useCards() {
     )
 
     if (res) {
+      const real = toLocalCard(res)
       const idx = cards.value.findIndex(c => c.id === tempId)
-      if (idx !== -1) cards.value[idx] = { ...cards.value[idx]!, id: res.id }
-      return res.id
+      if (idx !== -1) cards.value[idx] = real
+      return real.id
     }
     error.value = 'Save failed'
     return null
@@ -74,7 +116,7 @@ export function useCards() {
   async function deleteCard(id: string) {
     const snapshot = cards.value
     await step.run(
-      () => apiFetch(`/api/cards/${id}`, { method: 'DELETE' }),
+      async () => { const { error: err } = await api.v1.cards({ id }).delete(); if (err) throw new Error('Delete failed') },
       {
         optimistic: () => { cards.value = cards.value.filter(c => c.id !== id) },
         rollback: () => { cards.value = snapshot }
@@ -85,7 +127,7 @@ export function useCards() {
   async function updateCard(id: string, patch: Partial<Pick<Card, 'title' | 'tags' | 'content'>>) {
     const snapshot = cards.value
     await step.run(
-      () => apiFetch(`/api/cards/${id}`, { method: 'PATCH', body: patch }),
+      async () => { const { error: err } = await api.v1.cards({ id }).patch(patch); if (err) throw new Error('Update failed') },
       {
         optimistic: () => {
           cards.value = cards.value.map(c => c.id === id ? { ...c, ...patch } : c)
@@ -98,7 +140,7 @@ export function useCards() {
   async function archiveCard(id: string) {
     const snapshot = cards.value
     await step.run(
-      () => apiFetch(`/api/cards/${id}/archive`, { method: 'POST' }),
+      async () => { const { error: err } = await api.v1.cards({ id }).archive.post(); if (err) throw new Error('Archive failed') },
       {
         optimistic: () => { cards.value = cards.value.filter(c => c.id !== id) },
         rollback: () => { cards.value = snapshot }
@@ -108,10 +150,14 @@ export function useCards() {
 
   async function searchCards(q: string): Promise<Card[]> {
     if (!q.trim()) return []
-    const data = await step.run(
-      () => $fetch<{ cards: Card[] }>('/api/search', { query: { q } })
+    const res = await step.run(
+      async () => {
+        const { data, error: err } = await api.v1.search.get({ query: { q } })
+        if (err || !data) throw new Error('Search failed')
+        return data.cards.map(toLocalCard)
+      }
     )
-    return data?.cards ?? []
+    return res ?? []
   }
 
   return { cards, loading, error, fetchCards, saveCard, deleteCard, updateCard, archiveCard, searchCards }

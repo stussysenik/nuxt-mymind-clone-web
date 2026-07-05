@@ -127,30 +127,20 @@
     </main>
 
     <SaveBar @saved="onSaved" />
-
-    <CardDetailModal
-      :card="detail"
-      @close="detail = null"
-      @update="onUpdate"
-      @archive="onArchive"
-      @delete="onDeleteFromModal"
-    />
   </div>
 </template>
 
 <script setup lang="ts">
 import type { Card, CardType } from '~/types'
 import { filterPill, actionButton } from '~/design/variants'
+import { cardTypeLabel } from '~/design/tokens'
 
 useSeoMeta({ title: 'mymind' })
 
-// Plural pill labels per type. The pill SET is derived from the data (below), so
-// only types that actually exist appear — no dead "Images"/"Books" pill matching
-// zero cards, and high-volume types like Social are never hidden.
-const TYPE_LABELS: Record<CardType, string> = {
-  article: 'Articles', image: 'Images', note: 'Notes', product: 'Products',
-  book: 'Books', video: 'Videos', social: 'Social', movie: 'Movies', audio: 'Audio'
-}
+// Plural pill labels per type live in `cardTypeMeta` (one source, shared with the
+// ⌘K launcher). The pill SET is derived from the data below, so only types that
+// actually exist appear — no dead "Images"/"Books" pill matching zero cards, and
+// high-volume types like Social are never hidden.
 
 const PAGE = 250
 
@@ -162,13 +152,14 @@ const VIEWS = [
 // Stable display order for grouped sections.
 const TYPE_ORDER: CardType[] = ['article', 'image', 'note', 'video', 'book', 'product', 'social', 'movie', 'audio']
 
-const { cards, loading, error, fetchCards, deleteCard, updateCard, archiveCard, searchCards } = useCards()
+const { cards, loading, error, fetchCards, deleteCard, searchCards } = useCards()
 // Shared with <CommandPalette>: the button opens the same ⌘K palette.
 const cmdkOpen = useState('cmdk-open', () => false)
-const activeFilter = ref('')
+// Shared so the ⌘K launcher's "Jump to {type}" entries can drive the feed filter.
+const activeFilter = useState<string>('feed-filter', () => '')
 const view = ref<'grid' | 'list'>('grid')
 const searchResults = ref<Card[] | null>(null)
-const detail = ref<Card | null>(null)
+const { open: openCard } = useCardDetail()
 
 // `v` cycles the chameleon view (grid ↔ list) from the keyboard.
 const { register } = useKeyboard()
@@ -217,7 +208,7 @@ const counts = computed<Record<string, number>>(() => {
 // Pills derived from what's actually loaded — correct by construction.
 const filters = computed(() => [
   { label: 'All', value: '' },
-  ...TYPE_ORDER.filter(t => counts.value[t]).map(t => ({ label: TYPE_LABELS[t], value: t }))
+  ...TYPE_ORDER.filter(t => counts.value[t]).map(t => ({ label: cardTypeLabel(t), value: t }))
 ])
 
 const groups = computed(() => {
@@ -248,26 +239,8 @@ async function onSearch(q: string) {
   if (seq === searchSeq) searchResults.value = res
 }
 
-function openCard(card: Card) {
-  detail.value = card
-}
-
 async function removeCard(id: string) {
   await deleteCard(id)
-}
-
-async function onUpdate(id: string, patch: { title?: string, tags?: string[], content?: string }) {
-  await updateCard(id, patch)
-}
-
-async function onArchive(id: string) {
-  await archiveCard(id)
-  detail.value = null
-}
-
-async function onDeleteFromModal(id: string) {
-  await deleteCard(id)
-  detail.value = null
 }
 
 function onSaved(_id: string) {

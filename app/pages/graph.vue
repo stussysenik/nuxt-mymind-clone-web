@@ -107,8 +107,9 @@
 </template>
 
 <script setup lang="ts">
-import type { GraphData, GraphNode } from '~/composables/useForceGraph'
-import { typeColor } from '~/composables/useForceGraph'
+import type { GraphNode } from '~/composables/useForceGraph'
+import { typeColor, buildGraphData } from '~/composables/useForceGraph'
+import { toLocalCard } from '~/lib/api'
 
 useSeoMeta({ title: 'Graph — mymind' })
 
@@ -127,7 +128,14 @@ const stageEl = ref<HTMLElement | null>(null)
 const stageW = ref(0)
 const stageH = ref(0)
 
-const { data } = await useFetch<GraphData>('/api/graph')
+// Thin-client graph: pull the active cards from the shared API and derive the
+// tag-overlap graph on the client (buildGraphData). useAsyncData keeps it
+// SSR-safe and dedup'd across the page.
+const api = useMymindApi()
+const { data } = await useAsyncData('graph', async () => {
+  const { data: res } = await api.v1.cards.get({ query: { view: 'active', limit: 500 } })
+  return buildGraphData((res?.cards ?? []).map(toLocalCard))
+})
 
 function onSelect(node: GraphNode) {
   selected.value = node

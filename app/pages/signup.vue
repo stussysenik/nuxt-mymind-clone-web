@@ -42,13 +42,6 @@
       >
         {{ error }}
       </p>
-      <p
-        v-if="sent"
-        class="mt-3 text-xs text-t-image text-center"
-      >
-        Check your inbox to confirm your email.
-      </p>
-
       <p class="mt-6 text-xs text-muted text-center">
         <NuxtLink
           to="/login"
@@ -67,30 +60,23 @@ import { inputBox, actionButton } from '~/design/variants'
 definePageMeta({ layout: false })
 useSeoMeta({ title: 'Create account — mymind' })
 
-const supabase = useSupabaseClient()
+const { signup } = useAuth()
 const email = ref('')
 const password = ref('')
 const loading = ref(false)
 const error = ref('')
-const sent = ref(false)
 
 async function handleSignup() {
   loading.value = true
   error.value = ''
-  sent.value = false
-  const { data, error: err } = await supabase.auth.signUp({
-    email: email.value,
-    password: password.value
-  })
-  loading.value = false
-  if (err) {
-    error.value = err.message
-  } else if (data.session) {
-    // Auto-confirm is on — straight into the app.
+  try {
+    // Surreal's `account` access mints a JWT immediately — no email round-trip.
+    await signup(email.value, password.value)
     navigateTo('/')
-  } else {
-    // Email confirmation required.
-    sent.value = true
+  } catch (e: unknown) {
+    error.value = e instanceof Error ? e.message : 'Sign up failed'
+  } finally {
+    loading.value = false
   }
 }
 </script>

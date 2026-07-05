@@ -57,21 +57,25 @@ export type CardType =
 // ─────────────────────────────────────────────────────────────────────────
 
 /**
- * Per-type semantics: the Phosphor Light icon + the accent's raw value (the
- * source of truth for native shells). The web *class* realization lives in
+ * Per-type semantics: the Phosphor Light icon, the accent's raw value (the
+ * source of truth for native shells), and the plural display label used by the
+ * feed pills and the ⌘K palette. The web *class* realization lives in
  * `variants.ts` so Tailwind can statically scan it; this stays platform-neutral.
  */
-export const cardTypeMeta: Record<CardType, { icon: string, accent: string }> = {
-  article: { icon: 'i-ph-file-text-light', accent: '#2f5d8a' },
-  image: { icon: 'i-ph-image-light', accent: '#2e7d5b' },
-  note: { icon: 'i-ph-note-light', accent: '#b5852a' },
-  product: { icon: 'i-ph-shopping-bag-light', accent: '#a23b6e' },
-  book: { icon: 'i-ph-book-open-light', accent: '#6b4ea3' },
-  video: { icon: 'i-ph-play-circle-light', accent: '#b23a2e' },
-  social: { icon: 'i-ph-at-light', accent: '#2b7d92' },
-  movie: { icon: 'i-ph-film-strip-light', accent: '#4a4f8c' },
-  audio: { icon: 'i-ph-music-note-light', accent: '#2e8a7a' }
+export const cardTypeMeta: Record<CardType, { icon: string, accent: string, label: string }> = {
+  article: { icon: 'i-ph-file-text-light', accent: '#2f5d8a', label: 'Articles' },
+  image: { icon: 'i-ph-image-light', accent: '#2e7d5b', label: 'Images' },
+  note: { icon: 'i-ph-note-light', accent: '#b5852a', label: 'Notes' },
+  product: { icon: 'i-ph-shopping-bag-light', accent: '#a23b6e', label: 'Products' },
+  book: { icon: 'i-ph-book-open-light', accent: '#6b4ea3', label: 'Books' },
+  video: { icon: 'i-ph-play-circle-light', accent: '#b23a2e', label: 'Videos' },
+  social: { icon: 'i-ph-at-light', accent: '#2b7d92', label: 'Social' },
+  movie: { icon: 'i-ph-film-strip-light', accent: '#4a4f8c', label: 'Movies' },
+  audio: { icon: 'i-ph-music-note-light', accent: '#2e8a7a', label: 'Audio' }
 }
 
 export const cardTypeIcon = (type: string): string =>
   cardTypeMeta[type as CardType]?.icon ?? 'i-ph-file-light'
+
+export const cardTypeLabel = (type: string): string =>
+  cardTypeMeta[type as CardType]?.label ?? type

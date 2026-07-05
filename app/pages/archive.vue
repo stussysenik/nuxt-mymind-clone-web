@@ -34,22 +34,23 @@
 
 <script setup lang="ts">
 import type { Card } from '~/types'
+import { toLocalCard } from '~/lib/api'
 import { panel, actionButton } from '~/design/variants'
 
 useSeoMeta({ title: 'Archive — mymind' })
 
+const api = useMymindApi()
 const cards = ref<Card[]>([])
 const step = useStepFeedback()
 
 async function load() {
-  const data = await $fetch<{ cards: Card[] }>('/api/cards', { query: { archived: true } })
-  cards.value = data.cards
+  const { data } = await api.v1.cards.get({ query: { view: 'archived' } })
+  cards.value = (data?.cards ?? []).map(toLocalCard)
 }
 
 async function restore(id: string) {
   await step.run(
-    // Loosely typed to dodge Nuxt's typed-routes depth limit on dynamic URLs.
-    () => ($fetch as (u: string, o?: Record<string, unknown>) => Promise<unknown>)(`/api/cards/${id}/restore`, { method: 'POST' }),
+    async () => { await api.v1.cards({ id }).restore.post() },
     {
       optimistic: () => { cards.value = cards.value.filter(c => c.id !== id) },
       rollback: () => { load() },

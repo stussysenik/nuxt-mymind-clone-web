@@ -19,14 +19,14 @@
               ref="inputEl"
               v-model="query"
               type="text"
-              placeholder="Type a command…"
-              aria-label="Filter commands"
+              placeholder="Search your mind or type a command…"
+              aria-label="Search cards or filter commands"
               class="flex-1 bg-transparent text-sm outline-none placeholder:text-faint text-ink"
             >
             <Kbd keys="esc" />
           </div>
 
-          <!-- Grouped, registry-driven command list -->
+          <!-- Grouped results: cards + jumps (when searching) then commands -->
           <ul
             ref="listEl"
             class="max-h-[50vh] overflow-y-auto p-1.5"
@@ -50,9 +50,18 @@
                     item.flatIndex === cursor ? 'bg-ink text-paper' : 'hover:bg-surface-2'
                   ]"
                   @click="runItem(item)"
-                  @mouseenter="cursor = item.flatIndex"
+                  @mouseenter="cursor = item.flatIndex ?? 0"
                 >
+                  <UIcon
+                    v-if="item.icon"
+                    :name="item.icon"
+                    class="w-4 h-4 shrink-0 opacity-70"
+                  />
                   <span class="min-w-0 flex-1 text-sm truncate">{{ item.label }}</span>
+                  <span
+                    v-if="item.sub"
+                    class="shrink-0 text-[10px] uppercase tracking-wider opacity-50"
+                  >{{ item.sub }}</span>
                   <Kbd v-if="item.keys" :keys="item.keys" />
                 </button>
               </li>
@@ -62,12 +71,12 @@
               v-if="!flat.length"
               class="px-3 py-6 text-center text-xs text-faint"
             >
-              No matching commands.
+              Nothing found.
             </li>
           </ul>
 
           <p class="px-3 py-2 border-t-2 border-line text-[10px] text-faint">
-            ↑↓ to move · ↵ to run · esc to close
+            ↑↓ to move · ↵ to open · esc to close
           </p>
         </div>
       </div>
@@ -77,13 +86,20 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
+import type { Card, CardType } from '~/types'
 import { panel } from '~/design/variants'
-import { useKeyboard, type KeyAction } from '~/composables/useKeyboard'
+import { cardTypeMeta, cardTypeLabel } from '~/design/tokens'
+import { useKeyboard } from '~/composables/useKeyboard'
+import { toLocalCard } from '~/lib/api'
 import { ENGINE_META } from '~/motion/engines'
 
+const api = useMymindApi()
 const open = useState('cmdk-open', () => false)
 const { register, pushLayer, actions } = useKeyboard()
 const { id: engineId } = useMotionEngine()
+const { open: openDetail } = useCardDetail()
+const feedFilter = useState<string>('feed-filter', () => '')
+const route = useRoute()
 
 // Dev-only affordance: the animation-engine switcher. `dev: true` means it is
 // registered and shown ONLY in dev builds — production palettes never list it.
@@ -96,48 +112,136 @@ register(ENGINE_META.map(e => ({
   run: () => { engineId.value = e.id }
 })))
 
+// One normalized row type so cards, type-jumps, and commands navigate uniformly.
+interface PItem {
+  id: string
+  label: string
+  group: string
+  keys?: string
+  sub?: string
+  icon?: string
+  flatIndex?: number
+  run: () => void | Promise<void>
+}
+
 const query = ref('')
 const cursor = ref(0)
 const inputEl = ref<HTMLInputElement | null>(null)
 const listEl = ref<HTMLElement | null>(null)
 
+// ── Live card search (the launcher half) ──────────────────────────────────
+// Direct hit on the shared mymind-api search seam — no step-feedback badge
+// (that's a feed concern). Debounced + stale-guarded so a slow reply never
+// clobbers a newer query.
+const cardHits = ref<Card[]>([])
+let searchSeq = 0
+let debounce: ReturnType<typeof setTimeout> | null = null
+
+watch(query, (q) => {
+  cursor.value = 0
+  const term = q.trim()
+  if (debounce) clearTimeout(debounce)
+  if (!term) { cardHits.value = []; searchSeq++; return }
+  debounce = setTimeout(async () => {
+    const seq = ++searchSeq
+    try {
+      const { data } = await api.v1.search.get({ query: { q: term } })
+      if (seq === searchSeq) cardHits.value = (data?.cards ?? []).map(toLocalCard).slice(0, 6)
+    } catch {
+      if (seq === searchSeq) cardHits.value = []
+    }
+  }, 140)
+})
+
+const CARD_TYPES = Object.keys(cardTypeMeta) as CardType[]
+
+function cardLabel(c: Card): string {
+  return c.title?.trim() || c.url || c.content?.slice(0, 60) || 'Untitled'
+}
+
+function openCardFromPalette(c: Card) {
+  open.value = false
+  openDetail(c)
+}
+
+async function jumpToType(t: CardType) {
+  open.value = false
+  feedFilter.value = t
+  if (route.path !== '/') await navigateTo('/')
+}
+
+// Registry commands, gated by dev/when (every navigable part of the app).
 const visible = computed(() =>
   actions.filter(a => (!a.dev || import.meta.dev) && (a.when ? a.when() : true))
 )
 
-const flat = computed(() => {
+// Unified, grouped list. While searching, matching cards + type-jumps lead, then
+// command matches. Empty query = the full command menu (reach any view/action).
+const grouped = computed<{ name: string, items: PItem[] }[]>(() => {
   const q = query.value.trim().toLowerCase()
-  const out: (KeyAction & { flatIndex: number })[] = []
+  const groups: { name: string, items: PItem[] }[] = []
+  const bucket = (name: string) => {
+    let g = groups.find(x => x.name === name)
+    if (!g) { g = { name, items: [] }; groups.push(g) }
+    return g
+  }
+
+  if (q) {
+    for (const c of cardHits.value) {
+      bucket('Cards').items.push({
+        id: `card-${c.id}`,
+        label: cardLabel(c),
+        group: 'Cards',
+        sub: cardTypeLabel(c.type),
+        icon: cardTypeMeta[c.type]?.icon,
+        run: () => openCardFromPalette(c)
+      })
+    }
+    for (const t of CARD_TYPES) {
+      if (!cardTypeLabel(t).toLowerCase().includes(q) && !t.includes(q)) continue
+      bucket('Jump to').items.push({
+        id: `type-${t}`,
+        label: cardTypeLabel(t),
+        group: 'Jump to',
+        sub: 'filter',
+        icon: cardTypeMeta[t]?.icon,
+        run: () => jumpToType(t)
+      })
+    }
+  }
+
   for (const a of visible.value) {
     if (q && !a.label.toLowerCase().includes(q)) continue
-    out.push(Object.assign({ flatIndex: out.length }, a))
+    bucket(a.group).items.push({ id: a.id, label: a.label, group: a.group, keys: a.keys, run: a.run })
   }
-  return out
+
+  // Number items in visual order so arrow-nav matches what's on screen.
+  let i = 0
+  for (const g of groups) for (const it of g.items) it.flatIndex = i++
+  return groups
 })
 
-const grouped = computed(() => {
-  const order: string[] = []
-  const byGroup = new Map<string, (KeyAction & { flatIndex: number })[]>()
-  for (const item of flat.value) {
-    if (!byGroup.has(item.group)) { byGroup.set(item.group, []); order.push(item.group) }
-    byGroup.get(item.group)!.push(item)
-  }
-  return order.map(name => ({ name, items: byGroup.get(name)! }))
-})
+const flat = computed<PItem[]>(() => grouped.value.flatMap(g => g.items))
+
+let popPalette: (() => void) | null = null
 
 watch(open, async (isOpen) => {
   if (isOpen) {
     query.value = ''
     cursor.value = 0
-    pushLayer('command-palette', () => { open.value = false })
+    cardHits.value = []
+    popPalette = pushLayer('command-palette', () => { open.value = false })
     await nextTick()
     inputEl.value?.focus()
+  } else {
+    popPalette?.()
+    popPalette = null
   }
 })
 
 function close() { open.value = false }
 
-function runItem(item: { run: () => void | Promise<void> }) {
+function runItem(item: PItem) {
   void item.run()
   open.value = false
 }
@@ -146,7 +250,8 @@ function runItem(item: { run: () => void | Promise<void> }) {
 // yields the keyboard to the topmost layer). Esc is owned by the layer stack.
 function onKey(e: KeyboardEvent) {
   if (!open.value) return
-  const n = flat.value.length
+  const items = flat.value
+  const n = items.length
   if (e.key === 'ArrowDown') {
     e.preventDefault()
     cursor.value = n ? (cursor.value + 1) % n : 0
@@ -155,7 +260,7 @@ function onKey(e: KeyboardEvent) {
     cursor.value = n ? (cursor.value - 1 + n) % n : 0
   } else if (e.key === 'Enter') {
     e.preventDefault()
-    const item = flat.value[cursor.value]
+    const item = items[cursor.value]
     if (item) runItem(item)
   }
 }

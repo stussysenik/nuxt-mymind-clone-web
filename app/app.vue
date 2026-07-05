@@ -12,6 +12,23 @@ useSeoMeta({ title, description, ogTitle: title, ogDescription: description })
 // Global step-feedback badge state (singleton)
 const { state, progress, activeSubStep, reset } = useStepFeedback()
 
+// App-wide card detail: the modal is mounted once here (not per-page), so the
+// feed and the ⌘K launcher open cards through the same global capability.
+const { card: detailCard, close: closeDetail } = useCardDetail()
+const { updateCard, archiveCard, deleteCard } = useCards()
+
+async function onDetailUpdate(id: string, patch: { title?: string, tags?: string[], content?: string }) {
+  await updateCard(id, patch)
+}
+async function onDetailArchive(id: string) {
+  await archiveCard(id)
+  closeDetail()
+}
+async function onDetailDelete(id: string) {
+  await deleteCard(id)
+  closeDetail()
+}
+
 // Headless command spine: register the app-wide shortcuts in one place. Every
 // entry is also surfaced in the ⌘K palette and the `?` help sheet (one registry).
 const { register } = useKeyboard()
@@ -47,6 +64,13 @@ register([
       @dismiss="reset"
     />
     <CommandPalette />
+    <CardDetailModal
+      :card="detailCard"
+      @close="closeDetail"
+      @update="onDetailUpdate"
+      @archive="onDetailArchive"
+      @delete="onDetailDelete"
+    />
     <KeyHelp />
   </UApp>
 </template>

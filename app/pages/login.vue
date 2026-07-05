@@ -60,7 +60,7 @@ import { inputBox, actionButton } from '~/design/variants'
 definePageMeta({ layout: false })
 useSeoMeta({ title: 'Sign in — mymind' })
 
-const supabase = useSupabaseClient()
+const { signin } = useAuth()
 const email = ref('')
 const password = ref('')
 const loading = ref(false)
@@ -69,15 +69,13 @@ const error = ref('')
 async function handleLogin() {
   loading.value = true
   error.value = ''
-  const { error: err } = await supabase.auth.signInWithPassword({
-    email: email.value,
-    password: password.value
-  })
-  loading.value = false
-  if (err) {
-    error.value = err.message
-  } else {
+  try {
+    await signin(email.value, password.value)
     navigateTo('/')
+  } catch (e: unknown) {
+    error.value = e instanceof Error ? e.message : 'Sign in failed'
+  } finally {
+    loading.value = false
   }
 }
 </script>
