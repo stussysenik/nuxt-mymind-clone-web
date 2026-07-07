@@ -1,0 +1,3 @@
+# Transparently encrypt env secrets with git-crypt before they hit the repo.
+# Unlock on a new clone with:  git-crypt unlock <keyfile>
+.env filter=git-crypt diff=git-crypt
